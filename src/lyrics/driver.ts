@@ -3,7 +3,7 @@
 
 import { TrackClock } from '../media/clock';
 import { findLyrics, type LyricsQuery } from './lrclib';
-import type { LyricsView } from './view';
+import type { LyricsPulse, LyricsView } from './view';
 
 export class LyricsDriver {
   readonly clock = new TrackClock();
@@ -63,7 +63,8 @@ export class LyricsDriver {
     }
   }
 
-  frame() {
-    if (this.on) this.view.update(this.clock.now());
+  /** Every frame, with what the music is doing (for the styles that move with it). */
+  frame(pulse?: LyricsPulse) {
+    if (this.on) this.view.update(this.clock.now(), pulse);
   }
 }

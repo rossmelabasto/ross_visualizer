@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanTitle, lineAt, parseLrc } from '../src/lyrics/lrclib';
 import { formatTime, TrackClock } from '../src/media/clock';
+import { negativeOf } from '../src/lyrics/view';
 
 describe('parseLrc', () => {
   it('reads timed lines in order', () => {
@@ -58,5 +59,23 @@ describe('TrackClock', () => {
     expect(formatTime(0)).toBe('0:00');
     expect(formatTime(61.9)).toBe('1:01');
     expect(formatTime(3723)).toBe('1:02:03');
+  });
+});
+
+describe('negativeOf', () => {
+  const luma = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+  it('inverts, and always reads', () => {
+    expect(negativeOf([0, 0, 0])).toBe('#ffffff');
+    expect(negativeOf([255, 255, 255])).toBe('#000000');
+    // Dark red behind: a light cyan.
+    const cyan = negativeOf([120, 10, 10]);
+    expect(luma(cyan)).toBeGreaterThanOrEqual(0.74);
+    expect(parseInt(cyan.slice(1, 3), 16)).toBeLessThan(parseInt(cyan.slice(3, 5), 16));
+    // Mid grey's inverse is mid grey: pushed apart.
+    expect(Math.abs(luma(negativeOf([128, 128, 128])) - 0.5)).toBeGreaterThan(0.2);
+    expect(luma(negativeOf([200, 200, 200]))).toBeLessThanOrEqual(0.21);
   });
 });

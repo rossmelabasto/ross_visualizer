@@ -662,12 +662,11 @@ export function createOverlayScenes() {
     rain: new RainOverlay(),
     wave: new WaveOverlay(),
     lyrics: new BlankOverlay('lyrics'),
-    karaoke: new BlankOverlay('karaoke'),
   } satisfies Record<OverlayMode, Scene & { ctx: OverlayContext }>;
 }
 
 /** Bloom strength per style (straight styles skip it). */
-export const OVERLAY_BLOOM: Record<OverlayMode, number> = { halo: 0, horizon: 0, orbit: 0, curtain: 0, embers: 0.9, rain: 0.5, wave: 0, lyrics: 0, karaoke: 0 };
+export const OVERLAY_BLOOM: Record<OverlayMode, number> = { halo: 0, horizon: 0, orbit: 0, curtain: 0, embers: 0.9, rain: 0.5, wave: 0, lyrics: 0 };
 
 /** Styles that stay on screen in silence (the others fade away). */
 export const SHOWN_IN_SILENCE: ReadonlySet<OverlayMode> = new Set(['rain']);

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Ids and menu labels, in menu order. src/overlay/modes.ts keeps the same ids.
-pub const MODES: [(&str, &str); 9] = [
+pub const MODES: [(&str, &str); 8] = [
     ("halo", "Halo"),
     ("horizon", "Horizonte"),
     ("orbit", "Órbita"),
@@ -18,7 +18,6 @@ pub const MODES: [(&str, &str); 9] = [
     ("rain", "Lluvia rOS"),
     ("wave", "Onda"),
     ("lyrics", "Letras"),
-    ("karaoke", "Karaoke"),
 ];
 
 const LABEL: &str = "overlay";
@@ -266,4 +265,94 @@ pub fn overlay_supported(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn overlay_mode(app: AppHandle) -> Option<&'static str> {
     current(&app)
+}
+
+/// The screen's color behind the overlay, column by column: `columns` average colors (sRGB,
+/// 0–255) across these rectangles (x, y, width, height in the overlay's CSS pixels, all spanning
+/// the same columns), for the lyrics' "negative" color: the page can't see the windows below
+/// it. Captured with `grim` at a quarter of the size, so it's cheap; nothing is kept. None when
+/// there's no overlay, no `grim` or nothing could be read.
+#[tauri::command]
+pub async fn backdrop_colors(app: AppHandle, rects: Vec<[f64; 4]>, columns: usize) -> Option<Vec<[f64; 3]>> {
+    let win = app.get_webview_window(LABEL)?;
+    // grim works in the layout's logical coordinates: offset by where this monitor sits.
+    let monitor = win.current_monitor().ok().flatten()?;
+    let scale = monitor.scale_factor();
+    let (ox, oy) = (monitor.position().x as f64 / scale, monitor.position().y as f64 / scale);
+    let columns = columns.clamp(1, 256);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut sums = vec![[0.0f64; 4]; columns];
+        for [x, y, w, h] in rects {
+            if w < 1.0 || h < 1.0 {
+                continue;
+            }
+            let geometry = format!("{},{} {}x{}", (ox + x).round(), (oy + y).round(), w.round(), h.round());
+            let out = crate::child_command("grim").args(["-s", "0.25", "-t", "ppm", "-g", &geometry, "-"]).output().ok()?;
+            if let Some((pw, _, pixels)) = ppm_pixels(&out.stdout) {
+                for (i, p) in pixels.chunks_exact(3).enumerate() {
+                    let bucket = &mut sums[(i % pw) * columns / pw];
+                    for c in 0..3 {
+                        bucket[c] += p[c] as f64;
+                    }
+                    bucket[3] += 1.0;
+                }
+            }
+        }
+        if sums.iter().all(|b| b[3] == 0.0) {
+            return None;
+        }
+        // Average each column; an empty one takes its left neighbor's color.
+        let mut colors = Vec::with_capacity(columns);
+        let mut last = [0.0; 3];
+        for b in &sums {
+            if b[3] > 0.0 {
+                last = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+            }
+            colors.push(last);
+        }
+        Some(colors)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Width, height and RGB bytes of a binary PPM (P6, 8 bits), as `grim -t ppm` writes it.
+fn ppm_pixels(ppm: &[u8]) -> Option<(usize, usize, &[u8])> {
+    // Header: "P6", width, height, max value, separated by whitespace, then one byte of it.
+    let mut fields = Vec::new();
+    let mut i = 0;
+    while fields.len() < 4 {
+        while i < ppm.len() && ppm[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let start = i;
+        while i < ppm.len() && !ppm[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if start == i {
+            return None;
+        }
+        fields.push(std::str::from_utf8(&ppm[start..i]).ok()?);
+    }
+    let (w, h, max): (usize, usize, usize) = (fields[1].parse().ok()?, fields[2].parse().ok()?, fields[3].parse().ok()?);
+    if fields[0] != "P6" || max != 255 || w == 0 {
+        return None;
+    }
+    Some((w, h, ppm.get(i + 1..i + 1 + w * h * 3)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_ppm() {
+        let mut ppm = b"P6\n2 1\n255\n".to_vec();
+        ppm.extend([255, 255, 255, 0, 10, 20]);
+        let (w, h, px) = ppm_pixels(&ppm).unwrap();
+        assert_eq!((w, h, px), (2, 1, &[255, 255, 255, 0, 10, 20][..]));
+        assert!(ppm_pixels(b"P5\n1 1\n255\n\x00").is_none());
+        assert!(ppm_pixels(b"P6\n2 2\n255\n\x00").is_none());
+    }
 }

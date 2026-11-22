@@ -3,6 +3,7 @@ import { emptyFeatures, idleFeatures, type AudioFeatures } from '../audio/featur
 import { PcmAnalyser } from '../audio/pcm';
 import {
   artworkUrl,
+  backdropColors,
   debugLog,
   isDesktop,
   overlayInput,
@@ -17,7 +18,7 @@ import { Stage } from '../stage';
 import { android, feedAudio, onAndroid } from '../android/native';
 import { isLyricMode, isOverlayMode, optionOf, OVERLAY_MODES, OVERLAY_OPTIONS, type OverlayMode, type OverlayOptions } from './modes';
 import { LyricsDriver } from '../lyrics/driver';
-import { LyricsView, type LyricsPosition } from '../lyrics/view';
+import { LyricsView, type LyricsLook, type LyricStyle, type LyricsPosition } from '../lyrics/view';
 import { createOverlayScenes, OVERLAY_BLOOM, SHOWN_IN_SILENCE } from './scenes';
 
 // The desktop overlay: a transparent, click-through layer above every window (src-tauri sets
@@ -60,6 +61,7 @@ class OverlayApp {
   private readonly lyricsView = new LyricsView();
   private readonly lyrics = new LyricsDriver(this.lyricsView);
   private lyricsFade = 0;
+  private measuring = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas, true);
@@ -82,6 +84,7 @@ class OverlayApp {
     else if (params.get('android') === '1' && window.RossAndroid) this.startAndroid();
     else this.preview();
     window.setInterval(() => this.analyze(), 1000 / 60);
+    if (isDesktop) window.setInterval(() => this.measureBackdrop(), 350);
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -155,11 +158,39 @@ class OverlayApp {
     this.lyrics.setEnabled(isLyricMode(m));
     if (!isLyricMode(m)) return;
     this.lyricsView.setLook({
-      layout: m === 'karaoke' ? 'karaoke' : 'subtitle',
+      style: optionOf(this.options, m, 'style') as LyricStyle,
       position: optionOf(this.options, m, 'position') as LyricsPosition,
       size: optionOf(this.options, m, 'size') as number,
-      color: optionOf(this.options, m, 'color') as 'cover' | 'white',
+      color: optionOf(this.options, m, 'color') as LyricsLook['color'],
     });
+  }
+
+  /**
+   * "Negative" lyrics over other windows: the screen's colors in two thin strips just above and
+   * below the text (not under it: that would measure the text itself), column by column, so
+   * each letter can take the inverse of what's behind it.
+   */
+  private measureBackdrop() {
+    if (this.measuring || !isLyricMode(this.mode) || this.lyricsFade < 0.01) return;
+    if (optionOf(this.options, this.mode, 'color') !== 'negative') return;
+    const box = this.lyricsView.textBox();
+    if (!box) return;
+    const font = parseFloat(getComputedStyle(this.lyricsView.el).fontSize) || 32;
+    const strip = Math.max(6, font * 0.35);
+    const x = Math.max(0, box.left);
+    const w = Math.min(window.innerWidth, box.right) - x;
+    const above = Math.min(strip, box.top);
+    const below = Math.min(strip, window.innerHeight - box.bottom);
+    const rects: [number, number, number, number][] = [
+      [x, box.top - above, w, above],
+      [x, box.bottom, w, below],
+    ];
+    this.measuring = true;
+    backdropColors(rects, 48)
+      .then((colors) => {
+        if (colors) this.lyricsView.setBackdrop({ left: x, width: w, colors });
+      })
+      .finally(() => (this.measuring = false));
   }
 
   /** The WebGL style to draw: a lyrics style draws its chosen effect behind the text, or nothing. */
@@ -176,7 +207,7 @@ class OverlayApp {
   }
 
   private peek() {
-    if (this.mode !== 'orbit' || this.scenes.orbit.peeking) return;
+    if (this.glMode(this.mode) !== 'orbit' || this.scenes.orbit.peeking) return;
     this.scenes.orbit.peek(performance.now() / 1000, PEEK_SECONDS);
     this.updateInput();
     window.setTimeout(() => this.updateInput(), PEEK_SECONDS * 1000 + 50);
@@ -186,7 +217,8 @@ class OverlayApp {
   private updateInput() {
     if (!isDesktop) return;
     let rects: [number, number, number, number][] = [];
-    if (this.mode === 'orbit' && !this.scenes.orbit.peeking && !this.blank) {
+    // Orbit, alone or behind the lyrics.
+    if (this.glMode(this.mode) === 'orbit' && !this.scenes.orbit.peeking && !this.blank) {
       const w = window.innerWidth;
       const h = window.innerHeight;
       this.scenes.orbit.ctx.options = this.options;
@@ -210,6 +242,8 @@ class OverlayApp {
    * and let 1–7 switch styles.
    */
   private preview() {
+    // For tests in a browser: reach the overlay from the page (window.__overlay).
+    (window as unknown as { __overlay: unknown }).__overlay = this;
     document.body.style.background = 'linear-gradient(135deg, #1d2129, #2a2f3a)';
     const q = new URLSearchParams(location.search);
     const art = q.get('art');
@@ -273,7 +307,7 @@ class OverlayApp {
     // Lyrics: shown while the song plays and there are lines for it, whatever the sound does.
     const lyricsWanted = isLyricMode(this.mode) && this.lyrics.clock.playing && this.lyricsView.hasContent ? 1 : 0;
     this.lyricsFade += (lyricsWanted - this.lyricsFade) * (1 - Math.exp(-dt / (lyricsWanted ? 0.25 : 0.8)));
-    this.lyrics.frame();
+    this.lyrics.frame(f && !f.silent ? { bass: f.bass, onBeat: f.onBeat } : undefined);
     this.lyricsView.setOpacity(this.lyricsFade);
 
     const playing = now - this.lastSound < 1.5 ? 1 : 0;

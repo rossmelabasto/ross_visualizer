@@ -36,13 +36,13 @@ import {
   type DesktopInfo,
   type NowPlaying as SystemTrack,
 } from './desktop/bridge';
-import { OVERLAY_MODES, type OverlayOptions } from './overlay/modes';
+import { OVERLAY_MODES, optionOf, type OverlayOptions } from './overlay/modes';
 import { renderOverlayModes, renderOverlayOptions, type OverlayControls } from './ui/overlayControls';
 import { Stage } from './stage';
 import { formatTime } from './media/clock';
 import { LyricsDriver } from './lyrics/driver';
 import type { LyricsQuery } from './lyrics/lrclib';
-import { LyricsView } from './lyrics/view';
+import { LyricsView, type LyricsLook, type LyricStyle } from './lyrics/view';
 import { detectLang, safeGet, safeSet, strings, type Lang, type Strings } from './ui/i18n';
 import { icons } from './ui/icons';
 import { Tour } from './ui/tour';
@@ -87,7 +87,7 @@ export class App {
   private track: Track | null = null;
   private now: NowPlaying | null = null;
   /** The song's lyrics over the scene (karaoke), on with L or the player's lyrics button. */
-  private readonly lyricsView = new LyricsView();
+  private readonly lyricsView = new LyricsView(document.body, { blend: true });
   private readonly lyrics = new LyricsDriver(this.lyricsView);
   private lyricsOn = safeGet('rv_lyrics') === '1';
   private lyricsFade = 0;
@@ -151,7 +151,7 @@ export class App {
     };
     // Under the controls, over the scene; centered, filling in as it's sung.
     this.lyricsView.el.style.zIndex = '1';
-    this.lyricsView.setLook({ layout: 'karaoke', position: 'center', size: 0.05, color: 'cover' });
+    this.applyLyricsLook();
     this.renderer = this.stage.renderer;
     this.galaxy = new GalaxyScene();
     this.tunnel = new TunnelScene();
@@ -263,7 +263,7 @@ export class App {
       else prev = { scene: this.prevScene, mix: 1 - p * p * (3 - 2 * p), bloom: BLOOM[this.prevScene.id as SceneId] };
     }
     this.stage.draw(frame, scene, BLOOM[scene.id as SceneId], prev);
-    this.tickPlayer(dt);
+    this.tickPlayer(dt, f);
 
     if (this.statsOn) this.renderStats(f);
   }
@@ -914,6 +914,7 @@ export class App {
         const first = !this.overlayOptions;
         this.overlayOptions = o;
         if (first) this.renderOverlayModes();
+        this.applyLyricsLook();
       });
       await watchOverlay((mode) => {
         this.overlayMode = mode;
@@ -1239,6 +1240,17 @@ export class App {
     $('btn-lyrics').addEventListener('click', () => this.toggleLyrics());
   }
 
+  /** The lyrics take the style chosen for the overlay's Lyrics (Rise until one is chosen), centered. */
+  private applyLyricsLook() {
+    const o = this.overlayOptions ?? {};
+    this.lyricsView.setLook({
+      style: optionOf(o, 'lyrics', 'style') as LyricStyle,
+      position: 'center',
+      size: 0.05,
+      color: optionOf(o, 'lyrics', 'color') as LyricsLook['color'],
+    });
+  }
+
   private toggleLyrics() {
     this.lyricsOn = !this.lyricsOn;
     safeSet('rv_lyrics', this.lyricsOn ? '1' : '0');
@@ -1246,7 +1258,7 @@ export class App {
   }
 
   /** Every frame: the song's position on the seek bar and in the lyrics. */
-  private tickPlayer(dt: number) {
+  private tickPlayer(dt: number, f: AudioFeatures) {
     const src = this.playerSource;
     const clock = this.lyrics.clock;
     if (src === 'file') {
@@ -1256,7 +1268,7 @@ export class App {
       // The length is only known once the file's header is read.
       if (length > 0 && $('seek-row').hidden) this.updatePlayerExtras();
     }
-    this.lyrics.frame();
+    this.lyrics.frame({ bass: f.silent ? 0 : f.bass, onBeat: !f.silent && f.onBeat });
     const want = this.lyrics.enabled && this.lyricsView.hasContent ? 1 : 0;
     this.lyricsFade += (want - this.lyricsFade) * (1 - Math.exp(-dt / 0.3));
     this.lyricsView.setOpacity(this.lyricsFade);

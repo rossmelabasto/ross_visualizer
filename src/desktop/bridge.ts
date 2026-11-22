@@ -196,6 +196,12 @@ export async function setOverlayOptions(options: OverlayOptions) {
   await invoke('set_overlay_options', { options });
 }
 
+/** The screen's colors behind these overlay rectangles [x, y, w, h], in `columns` columns, or null. */
+export async function backdropColors(rects: [number, number, number, number][], columns: number): Promise<[number, number, number][] | null> {
+  const { invoke } = await core();
+  return invoke<[number, number, number][] | null>('backdrop_colors', { rects, columns }).catch(() => null);
+}
+
 /** Where the overlay window takes the pointer, as [x, y, w, h] rectangles in CSS pixels. */
 export async function overlayInput(rects: [number, number, number, number][]) {
   const { invoke } = await core();

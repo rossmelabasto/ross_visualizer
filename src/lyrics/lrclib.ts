@@ -134,8 +134,16 @@ async function lookup(q: LyricsQuery): Promise<Lyrics | null> {
   const found = ((await get('search', { track_name: cleanTitle(title) || title, artist_name: mainArtist(artist) })) as Raw[] | null) ?? [];
   if (!found.length) return null;
   const off = (r: Raw) => (q.duration && r.duration ? Math.abs(r.duration - q.duration) : 0);
-  const close = found.filter((r) => off(r) < 8);
-  const best = close.filter((r) => r.syncedLyrics).sort((a, b) => off(a) - off(b))[0] ?? close[0] ?? (q.duration ? null : found[0]);
+  const synced = found.filter((r) => r.syncedLyrics).sort((a, b) => off(a) - off(b));
+  // The same length (within 8 s) is the same recording. Failing that, another version of the
+  // song (a radio edit, the album cut) within 15 %: its lines may drift a little, but it's
+  // better than nothing.
+  const near = Math.max(8, (q.duration ?? 0) * 0.15);
+  const best =
+    synced.find((r) => off(r) < 8) ??
+    found.find((r) => off(r) < 8) ??
+    synced.find((r) => off(r) < near) ??
+    (q.duration ? null : found[0]);
   return best ? toLyrics(best) : null;
 }
 

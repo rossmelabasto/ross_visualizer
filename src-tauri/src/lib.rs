@@ -209,6 +209,7 @@ fn run_desktop() {
             overlay::overlay_options,
             overlay::set_overlay_options,
             overlay::overlay_input,
+            overlay::backdrop_colors,
             panel::panel_fit,
             panel::panel_close,
             debug_log,

@@ -6,8 +6,10 @@ Everything before 1.0 is an alpha: expect rough edges and tell me about them in 
 
 ### New
 
-- **Synced lyrics.** Turn them on with L or the lyrics button and the song's lines show over the scene, karaoke-style, filling in with the artwork's color as they're sung. They come from LRCLIB, a free and open lyrics database; the song's name is only sent there while lyrics are on.
-- **Two lyrics overlays:** *Lyrics*, like subtitles, and *Karaoke*. Pick where they sit, their size, their color and whether Halo or Wave goes behind them.
+- **Synced lyrics.** Turn them on with L or the lyrics button and the song's lines show over the scene, in time with the music. They come from LRCLIB, a free and open lyrics database; the song's name is only sent there while lyrics are on.
+- **Nine lyrics styles** that move with the music: Classic, Karaoke, Rise (words jump up from the bottom of the screen), Drop, Scatter (letters fly in from everywhere and burst out), Terminal, Ripple, Kinetic (one huge word at a time) and Glitch.
+- **A lyrics overlay** over all your windows: pick the style, where it sits, its size, its color and any other overlay style to go behind it (Halo, Orbit, rOS rain…).
+- **Negative lyrics:** each letter takes the opposite color of what's behind it, so they read over anything, dark or light.
 - **The overlay panel:** `ross-visualizer panel` (or Super+Ctrl+O, or the tray) opens a small floating card with just the overlay's styles and settings, so you can change them without opening the app. Escape or a click outside closes it.
 - **More player controls:** a seek bar, and shuffle, repeat and volume for players that offer them to other apps (the buttons only show when they work). They also work on a local file in the web version.
 
