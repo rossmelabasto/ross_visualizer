@@ -97,12 +97,14 @@ Two shortcuts turn the overlay on and switch its style from anywhere, without op
 | --- | --- |
 | `Super+Ctrl+V` | Turns the overlay on or off |
 | `Super+Ctrl+B` | Goes to the next style |
+| `Super+Ctrl+O` | Opens or closes the overlay panel: style and settings without opening the app |
 
 **niri:** inside the `binds { }` block of `~/.config/niri/config.kdl`. niri picks them up when you save.
 
 ```kdl
 Mod+Ctrl+V hotkey-overlay-title="Visualizer: overlay on/off" { spawn "ross-visualizer" "overlay" "toggle"; }
 Mod+Ctrl+B hotkey-overlay-title="Visualizer: next overlay style" { spawn "ross-visualizer" "overlay" "next"; }
+Mod+Ctrl+O hotkey-overlay-title="Visualizer: overlay panel" { spawn "ross-visualizer" "panel"; }
 ```
 
 **Hyprland:** in `~/.config/hypr/hyprland.conf`. Hyprland picks them up when you save.
@@ -110,6 +112,7 @@ Mod+Ctrl+B hotkey-overlay-title="Visualizer: next overlay style" { spawn "ross-v
 ```ini
 bind = SUPER CTRL, V, exec, ross-visualizer overlay toggle
 bind = SUPER CTRL, B, exec, ross-visualizer overlay next
+bind = SUPER CTRL, O, exec, ross-visualizer panel
 ```
 
 **Sway:** in `~/.config/sway/config`, then `swaymsg reload`.
@@ -117,11 +120,12 @@ bind = SUPER CTRL, B, exec, ross-visualizer overlay next
 ```
 bindsym Mod4+Ctrl+v exec ross-visualizer overlay toggle
 bindsym Mod4+Ctrl+b exec ross-visualizer overlay next
+bindsym Mod4+Ctrl+o exec ross-visualizer panel
 ```
 
-**KDE Plasma:** System Settings → Keyboard → Shortcuts → Add New → Command or Script. Make one with `ross-visualizer overlay toggle` and `Meta+Ctrl+V`, and another with `ross-visualizer overlay next` and `Meta+Ctrl+B`.
+**KDE Plasma:** System Settings → Keyboard → Shortcuts → Add New → Command or Script. Make one with `ross-visualizer overlay toggle` and `Meta+Ctrl+V`, another with `ross-visualizer overlay next` and `Meta+Ctrl+B`, and another with `ross-visualizer panel` and `Meta+Ctrl+O`.
 
-**Other desktops:** give `ross-visualizer overlay toggle` one shortcut and `ross-visualizer overlay next` another. GNOME and X11 have no overlay, so you don't need them there.
+**Other desktops:** give `ross-visualizer overlay toggle` one shortcut, `ross-visualizer overlay next` another and `ross-visualizer panel` a third. GNOME and X11 have no overlay, so you don't need them there.
 
 With no setup at all: right-click the app's icon in your launcher or dock → "Overlay on/off" or "Next overlay style".
 

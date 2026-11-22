@@ -73,10 +73,22 @@
 
       <div class="bars">
         <nav class="dock player-bar" id="player-bar" aria-label="Player">
+          <div class="seek-row" id="seek-row" hidden>
+            <span class="seek-time" id="seek-pos">0:00</span>
+            <input type="range" id="seek" min="0" max="1" step="0.1" value="0" />
+            <span class="seek-time" id="seek-len">0:00</span>
+          </div>
           <button class="dock-btn" id="btn-source"></button>
+          <button class="dock-btn small" id="btn-shuffle" hidden></button>
           <button class="dock-btn" id="btn-prev" hidden></button>
           <button class="dock-btn" id="btn-play" hidden></button>
           <button class="dock-btn" id="btn-next" hidden></button>
+          <button class="dock-btn small" id="btn-repeat" hidden></button>
+          <span class="volume-wrap" id="volume-wrap" hidden>
+            <button class="dock-btn small" id="btn-volume"></button>
+            <span class="volume-pop" id="volume-pop" hidden><input type="range" id="volume" min="0" max="1" step="0.01" value="1" /></span>
+          </span>
+          <button class="dock-btn small" id="btn-lyrics" hidden></button>
         </nav>
         <nav class="dock" id="dock" aria-label="Scenes">
           <div class="scenes" id="scenes" role="tablist"></div>

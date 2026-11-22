@@ -2,7 +2,15 @@
 
 Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los cuentes en los [issues](https://github.com/rossmelabasto/ross_visualizer/issues).
 
-## 0.2.0
+## Sin publicar
+
+### Novedades
+
+- **Letras sincronizadas.** Préndelas con L o con el botón de letras y las líneas de la canción salen sobre la escena, tipo karaoke, llenándose con el color de la portada mientras se cantan. Vienen de LRCLIB, una base de letras libre y gratuita; el nombre de la canción solo se manda ahí mientras las letras están prendidas.
+- **Dos overlays con letras:** *Letras*, como subtítulos, y *Karaoke*. Elige dónde van, su tamaño, su color y si llevan Halo u Onda detrás.
+- **El panel del overlay:** `ross-visualizer panel` (o Super+Ctrl+O, o la bandeja) abre una tarjeta flotante solo con los estilos y ajustes del overlay, para cambiarlos sin abrir la app. Se cierra con Escape o con un clic afuera.
+- **Más controles del reproductor:** una barra para adelantar, y aleatorio, repetir y volumen en los reproductores que se los ofrecen a otras apps (los botones solo aparecen cuando funcionan). También funcionan con un archivo local en la versión web.
+
 
 ### Novedades
 

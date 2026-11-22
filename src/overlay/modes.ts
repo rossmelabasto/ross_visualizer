@@ -1,6 +1,13 @@
 /** Overlay styles, in menu order. src-tauri/src/overlay.rs keeps the same list for the tray menu. */
-export const OVERLAY_MODES = ['halo', 'horizon', 'orbit', 'curtain', 'embers', 'rain', 'wave'] as const;
+export const OVERLAY_MODES = ['halo', 'horizon', 'orbit', 'curtain', 'embers', 'rain', 'wave', 'lyrics', 'karaoke'] as const;
 export type OverlayMode = (typeof OVERLAY_MODES)[number];
+
+/** Styles that show the song's lyrics (drawn as text over the page; see src/lyrics). */
+export const LYRIC_MODES = ['lyrics', 'karaoke'] as const;
+export type LyricMode = (typeof LYRIC_MODES)[number];
+export const isLyricMode = (m: string | null | undefined): m is LyricMode => m === 'lyrics' || m === 'karaoke';
+/** What a lyrics style can draw behind the text. */
+export const LYRIC_EFFECTS = ['none', 'halo', 'wave'] as const;
 
 export function isOverlayMode(v: unknown): v is OverlayMode {
   return typeof v === 'string' && (OVERLAY_MODES as readonly string[]).includes(v);
@@ -34,6 +41,18 @@ export const OVERLAY_OPTIONS: Partial<Record<OverlayMode, OptionSpec[]>> = {
   wave: [
     { key: 'position', kind: 'choice', values: EDGES, default: 'bottom' },
     { key: 'height', kind: 'range', min: 0.03, max: 0.3, step: 0.01, default: 0.09 },
+  ],
+  lyrics: [
+    { key: 'position', kind: 'choice', values: ['bottom', 'center', 'top'], default: 'bottom' },
+    { key: 'size', kind: 'range', min: 0.025, max: 0.09, step: 0.005, default: 0.045 },
+    { key: 'color', kind: 'choice', values: ['cover', 'white'], default: 'cover' },
+    { key: 'effect', kind: 'choice', values: LYRIC_EFFECTS, default: 'none' },
+  ],
+  karaoke: [
+    { key: 'position', kind: 'choice', values: ['bottom', 'center', 'top'], default: 'center' },
+    { key: 'size', kind: 'range', min: 0.025, max: 0.09, step: 0.005, default: 0.055 },
+    { key: 'color', kind: 'choice', values: ['cover', 'white'], default: 'cover' },
+    { key: 'effect', kind: 'choice', values: LYRIC_EFFECTS, default: 'halo' },
   ],
 };
 

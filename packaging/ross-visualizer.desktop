@@ -7,7 +7,7 @@ Exec=ross-visualizer
 Icon=ross-visualizer
 Categories=AudioVideo;Audio;
 StartupWMClass=ross-visualizer
-Actions=overlay-toggle;overlay-next;
+Actions=overlay-toggle;overlay-next;overlay-panel;
 
 [Desktop Action overlay-toggle]
 Name=Overlay on/off
@@ -18,3 +18,8 @@ Exec=ross-visualizer overlay toggle
 Name=Next overlay style
 Name[es]=Siguiente estilo de overlay
 Exec=ross-visualizer overlay next
+
+[Desktop Action overlay-panel]
+Name=Overlay panel
+Name[es]=Panel del overlay
+Exec=ross-visualizer panel

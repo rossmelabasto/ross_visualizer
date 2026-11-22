@@ -1,0 +1,60 @@
+/* The overlay panel: one card on a transparent window. The desktop shows through only around
+   the card, so the card itself is nearly opaque (nothing blurs what's behind a window). */
+html,
+body {
+  height: auto;
+  background: transparent;
+  overflow: hidden;
+}
+.panel {
+  margin: 0;
+  padding: 14px 14px 12px;
+  display: grid;
+  gap: 12px;
+  border-radius: 16px;
+  background: rgba(12, 14, 12, 0.94);
+  border: 1px solid var(--line);
+  user-select: none;
+}
+.panel header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel h1 {
+  flex: 1;
+  margin: 0;
+  font: 600 13px var(--mono);
+  letter-spacing: 0.02em;
+}
+.panel-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.panel-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.panel-close:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+.panel-close svg {
+  width: 16px;
+  height: 16px;
+}
+.panel-modes {
+  grid-template-columns: repeat(3, 1fr);
+}
+.panel-hint {
+  margin: 0;
+  font: 11px var(--mono);
+  color: var(--muted);
+}

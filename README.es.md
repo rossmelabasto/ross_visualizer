@@ -33,8 +33,9 @@ La misma página en un build Android de Tauri v2 (`src-tauri/gen/android`). `Nat
 El mismo visualizer en una app de [Tauri](https://tauri.app) (`src-tauri/`). No hay que elegir fuente: escucha todo el sistema y pinta con la portada de lo que esté sonando.
 
 - **Audio**: `pw-record` captura sin conectarse solo y `src-tauri/src/route.rs` lee el grafo de PipeWire (`pw-dump`) para conectarle el monitor de la salida por defecto más las apps que suenan por otras salidas, o una sola app si eliges una en Ajustes. Manda el PCM crudo a la página por IPC binario; `src/audio/pcm.ts` hace la misma FFT con ventana Blackman que un `AnalyserNode`, así el detector de beats es el mismo de la web.
-- **Qué suena**: `playerctl` sigue a todos los reproductores MPRIS y elige el que está sonando; la portada se descarga de forma nativa (sin CORS, `file://` funciona) y los botones de reproducir/siguiente manejan ese reproductor.
-- **Overlay**: una ventana transparente en la capa *overlay* de layer-shell, anclada a los bordes, sin foco de teclado y con la zona de clics vacía, así los clics llegan a las ventanas de abajo. Siete estilos: *Halo* (el marco de la pantalla brilla con el espectro alrededor), *Horizonte* (barras espejadas abajo), *Órbita* (una burbuja con el caleidoscopio y el espectro alrededor), *Cortina* (aurora que cuelga desde arriba), *Brasas*, *Lluvia rOS* y *Onda*. Cada estilo tiene sus opciones en la ventana principal (el color del Halo, en qué borde van Horizonte y Onda y qué tan altos, dónde va Órbita y su tamaño); la burbuja de Órbita se desvanece cuando el mouse la toca. La mayoría se desvanece tras unos segundos de silencio y deja de dibujar; Lluvia rOS se queda, verde y glitcheada, y toma los colores de la portada cuando hay música.
+- **Qué suena**: `playerctl` sigue a todos los reproductores MPRIS y elige el que está sonando; la portada se descarga de forma nativa (sin CORS, `file://` funciona). La barra del reproductor lo maneja: anterior, pausa, siguiente, una barra para adelantar, y aleatorio, repetir y volumen cuando ese reproductor los tiene (a cada uno se le pregunta una vez qué soporta). La posición llega con cada cambio que avisa `playerctl --follow` y se revisa cada 2 s; entre medio la página la cuenta sola (`src/media/clock.ts`).
+- **Letras**: letras sincronizadas de [LRCLIB](https://lrclib.net) (gratis, abierto, sin clave), línea por línea. En la ventana principal salen tipo karaoke sobre la escena (L o el botón de letras); en el overlay hay dos estilos con letras. Solo se buscan mientras se muestran: entonces el título, artista, álbum y duración van a LRCLIB, y la respuesta se guarda para pedir cada canción una sola vez.
+- **Overlay**: una ventana transparente en la capa *overlay* de layer-shell, anclada a los bordes, sin foco de teclado y con la zona de clics vacía, así los clics llegan a las ventanas de abajo. Nueve estilos: *Halo* (el marco de la pantalla brilla con el espectro alrededor), *Horizonte* (barras espejadas abajo), *Órbita* (una burbuja con el caleidoscopio y el espectro alrededor), *Cortina* (aurora que cuelga desde arriba), *Brasas*, *Lluvia rOS*, *Onda*, y dos con la letra de la canción: *Letras* (tipo subtítulos) y *Karaoke* (la línea se llena mientras se canta), con Halo u Onda detrás si quieres. Cada estilo tiene sus opciones en la ventana principal y en el **panel del overlay** (`ross-visualizer panel`: una tarjeta flotante solo con los controles del overlay, también en el menú de la bandeja) (el color del Halo, en qué borde van Horizonte y Onda y qué tan altos, dónde va Órbita y su tamaño); la burbuja de Órbita se desvanece cuando el mouse la toca. La mayoría se desvanece tras unos segundos de silencio y deja de dibujar; Lluvia rOS se queda, verde y glitcheada, y toma los colores de la portada cuando hay música.
 
 Necesita PipeWire (`pw-record`), `playerctl`, `webkit2gtk-4.1` y `gtk-layer-shell` (compositores Wayland con layer-shell: niri, Hyprland, Sway, KDE…).
 
@@ -42,7 +43,8 @@ Necesita PipeWire (`pw-record`), `playerctl`, `webkit2gtk-4.1` y `gtk-layer-shel
 npm run desktop                  # versión de desarrollo con recarga en caliente
 scripts/install-desktop.sh       # build release en ~/.local/bin con lanzador
 ross-visualizer                  # abre la ventana (también queda en la bandeja)
-ross-visualizer overlay toggle   # o off | next | prev | halo | horizon | orbit | curtain | embers | rain | wave
+ross-visualizer overlay toggle   # o off | next | prev | halo | horizon | orbit | curtain | embers | rain | wave | lyrics | karaoke
+ross-visualizer panel            # abre o cierra el panel del overlay
 ```
 
 Una instancia abierta recibe estos comandos, así que sirven como atajos de teclado (en [INSTALL.es.md](docs/INSTALL.es.md#atajos-de-teclado) están para niri, Hyprland, Sway y KDE), por ejemplo en niri:
@@ -50,9 +52,10 @@ Una instancia abierta recibe estos comandos, así que sirven como atajos de tecl
 ```kdl
 Mod+Ctrl+V { spawn "ross-visualizer" "overlay" "toggle"; }
 Mod+Ctrl+B { spawn "ross-visualizer" "overlay" "next"; }
+Mod+Ctrl+O { spawn "ross-visualizer" "panel"; }
 ```
 
-No se sube nada: todo el análisis de audio ocurre en tu navegador.
+No se sube nada: todo el análisis de audio ocurre en tu navegador. Lo único que sale es el nombre de la canción, hacia LRCLIB, y solo mientras las letras están prendidas.
 
 ## Cómo funciona
 

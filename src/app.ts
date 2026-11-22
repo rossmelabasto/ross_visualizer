@@ -24,6 +24,7 @@ import {
   watchAudioSources,
   type AudioSources,
   mediaControl,
+  mediaSet,
   setOverlay,
   setOverlayOptions,
   streamSystemAudio,
@@ -35,8 +36,13 @@ import {
   type DesktopInfo,
   type NowPlaying as SystemTrack,
 } from './desktop/bridge';
-import { OVERLAY_MODES, OVERLAY_OPTIONS, optionOf, SPOTS, type OverlayMode, type OverlayOptions } from './overlay/modes';
+import { OVERLAY_MODES, type OverlayOptions } from './overlay/modes';
+import { renderOverlayModes, renderOverlayOptions, type OverlayControls } from './ui/overlayControls';
 import { Stage } from './stage';
+import { formatTime } from './media/clock';
+import { LyricsDriver } from './lyrics/driver';
+import type { LyricsQuery } from './lyrics/lrclib';
+import { LyricsView } from './lyrics/view';
 import { detectLang, safeGet, safeSet, strings, type Lang, type Strings } from './ui/i18n';
 import { icons } from './ui/icons';
 import { Tour } from './ui/tour';
@@ -80,6 +86,14 @@ export class App {
   private results: Track[] = [];
   private track: Track | null = null;
   private now: NowPlaying | null = null;
+  /** The song's lyrics over the scene (karaoke), on with L or the player's lyrics button. */
+  private readonly lyricsView = new LyricsView();
+  private readonly lyrics = new LyricsDriver(this.lyricsView);
+  private lyricsOn = safeGet('rv_lyrics') === '1';
+  private lyricsFade = 0;
+  /** While the seek bar is held, the song's position doesn't move it. */
+  private seeking = false;
+  private shownSecond = -1;
   private searchAbort: AbortController | null = null;
   private searchTimer = 0;
   private autoCycle = false;
@@ -131,7 +145,13 @@ export class App {
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
-    this.stage.onPalette = (p) => this.applyAccent(p);
+    this.stage.onPalette = (p) => {
+      this.applyAccent(p);
+      this.lyricsView.setPalette(p);
+    };
+    // Under the controls, over the scene; centered, filling in as it's sung.
+    this.lyricsView.el.style.zIndex = '1';
+    this.lyricsView.setLook({ layout: 'karaoke', position: 'center', size: 0.05, color: 'cover' });
     this.renderer = this.stage.renderer;
     this.galaxy = new GalaxyScene();
     this.tunnel = new TunnelScene();
@@ -243,6 +263,7 @@ export class App {
       else prev = { scene: this.prevScene, mix: 1 - p * p * (3 - 2 * p), bloom: BLOOM[this.prevScene.id as SceneId] };
     }
     this.stage.draw(frame, scene, BLOOM[scene.id as SceneId], prev);
+    this.tickPlayer(dt);
 
     if (this.statsOn) this.renderStats(f);
   }
@@ -470,6 +491,12 @@ export class App {
     tip('btn-source', t.source);
     tip('btn-next', t.next);
     tip('btn-prev', t.prev);
+    tip('btn-shuffle', t.shuffle);
+    tip('btn-volume', t.volume);
+    tip('btn-lyrics', t.lyrics);
+    $('seek').setAttribute('aria-label', t.seek);
+    $('volume').setAttribute('aria-label', t.volume);
+    this.lyricsView.setNotes(t.lyricsNotes);
     $('btn-tour').textContent = t.tourOpen;
     this.tour.refresh();
     tip('settings-close', t.close);
@@ -503,6 +530,7 @@ export class App {
   }
 
   private updateDockButtons() {
+    this.updatePlayerExtras();
     const kind = this.engine.kind;
     if (kind === 'native') {
       // The buttons drive whatever player the system reports (Spotify, a browser…).
@@ -727,6 +755,7 @@ export class App {
     $('btn-play').addEventListener('click', () => this.togglePlay());
     $('btn-next').addEventListener('click', () => (this.engine.kind === 'native' ? mediaControl('next') : this.next()));
     $('btn-prev').addEventListener('click', () => (this.engine.kind === 'native' ? mediaControl('previous') : this.next(-1)));
+    this.bindPlayerExtras();
     $('btn-tour').addEventListener('click', () => {
       this.toggleSettings(false);
       this.tour.open();
@@ -804,6 +833,7 @@ export class App {
       else if (e.key === 'f' || e.key === 'F') this.toggleFullscreen();
       else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('idle');
       else if ((e.key === 'o' || e.key === 'O') && isDesktop) this.cycleOverlay();
+      else if ((e.key === 'l' || e.key === 'L') && !$('btn-lyrics').hidden) this.toggleLyrics();
       else if (e.key === ' ') {
         e.preventDefault();
         this.togglePlay();
@@ -944,7 +974,19 @@ export class App {
       this.artBlob = null;
       return;
     }
-    this.player = { player: m.player, status: m.status, title: m.title, artist: m.artist, art: '' };
+    this.player = {
+      player: m.player,
+      status: m.status,
+      title: m.title,
+      artist: m.artist,
+      art: '',
+      album: '',
+      length: 0,
+      position: 0,
+      shuffle: null,
+      loop: null,
+      volume: null,
+    };
     this.updateDock();
     if (m.art !== undefined && m.artKey !== this.artKey) {
       this.artKey = m.artKey;
@@ -956,6 +998,7 @@ export class App {
 
   private async onSystemTrack(n: SystemTrack | null) {
     this.player = n;
+    this.lyrics.clock.set(n?.position ?? 0, n?.length ?? 0, n?.status === 'Playing');
     this.updateDock();
     if (!n?.title) {
       this.setNow({ title: this.t.listening.native, artist: '' });
@@ -1006,88 +1049,33 @@ export class App {
     for (const a of apps) add(`app:${a.key}`, a.label, !a.playing);
   }
 
-  private renderOverlayModes() {
-    if (!isDesktop && !isAndroid) return;
-    const box = $('overlay-modes');
-    box.innerHTML = '';
-    const add = (mode: string | null, label: string) => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.dataset.mode = mode ?? 'off';
-      b.classList.toggle('on', mode === this.overlayMode);
-      b.addEventListener('click', () => {
+  /** The overlay's controls, shared with the overlay panel (src/ui/overlayControls.ts). */
+  private overlayControls(): OverlayControls {
+    return {
+      t: this.t,
+      mode: this.overlayMode,
+      options: () => this.overlayOptions,
+      setMode: (mode) => {
         if (isAndroid && mode && !this.androidState?.overlayAllowed) this.toast(this.t.androidOverlayPermission, 6000);
         setOverlay(mode);
-      });
-      box.appendChild(b);
+      },
+      setOptions: (next) => {
+        this.overlayOptions = next;
+        setOverlayOptions(next);
+      },
+      extraRows: () => (isAndroid && this.overlayMode ? [this.androidOpacityRow()] : []),
     };
-    add(null, this.t.overlayOff);
-    for (const m of OVERLAY_MODES) add(m, this.t.overlays[m]);
+  }
+
+  private renderOverlayModes() {
+    if (!isDesktop && !isAndroid) return;
+    renderOverlayModes($('overlay-modes'), this.overlayControls());
     this.renderOverlayOptions();
   }
 
   /** The current style's settings (position, height…), below the style picker. */
   private renderOverlayOptions() {
-    const box = $('overlay-options');
-    box.innerHTML = '';
-    const mode = this.overlayMode as OverlayMode | null;
-    const specs = mode ? OVERLAY_OPTIONS[mode] : undefined;
-    if (!mode) return;
-    if (!specs || !this.overlayOptions) {
-      if (isAndroid) box.appendChild(this.androidOpacityRow());
-      return;
-    }
-    const all = this.overlayOptions;
-    const set = (key: string, value: string | number) => {
-      // Build on the latest settings, not on the ones these controls were drawn with:
-      // otherwise moving one slider would undo the other choices made since.
-      const now = this.overlayOptions ?? {};
-      const next = { ...now, [mode]: { ...now[mode], [key]: value } };
-      this.overlayOptions = next;
-      setOverlayOptions(next);
-    };
-    for (const spec of specs) {
-      const row = document.createElement('div');
-      row.className = 'overlay-option';
-      row.dataset.key = spec.key;
-      const label = document.createElement('span');
-      label.textContent = this.t.overlayOption[spec.key] ?? spec.key;
-      row.appendChild(label);
-      const current = optionOf(all, mode, spec.key);
-      if (spec.kind === 'range') {
-        const input = document.createElement('input');
-        input.type = 'range';
-        input.min = String(spec.min);
-        input.max = String(spec.max);
-        input.step = String(spec.step);
-        input.value = String(current);
-        input.setAttribute('aria-label', label.textContent);
-        input.addEventListener('input', () => set(spec.key, Number(input.value)));
-        row.appendChild(input);
-      } else {
-        const spots = spec.values === SPOTS;
-        const group = document.createElement('div');
-        group.className = spots ? 'spots' : 'seg';
-        for (const v of spec.values) {
-          const b = document.createElement('button');
-          b.dataset.value = v;
-          const name = this.t.overlayValue[v] ?? v;
-          if (spots) {
-            b.title = name;
-            b.setAttribute('aria-label', name);
-          } else b.textContent = name;
-          b.classList.toggle('on', v === current);
-          b.addEventListener('click', () => {
-            group.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-            set(spec.key, v);
-          });
-          group.appendChild(b);
-        }
-        row.appendChild(group);
-      }
-      box.appendChild(row);
-    }
-    if (isAndroid) box.appendChild(this.androidOpacityRow());
+    renderOverlayOptions($('overlay-options'), this.overlayControls());
   }
 
   /** Android: how opaque the overlay window is (up to the 80 % that still lets touches through). */
@@ -1113,6 +1101,174 @@ export class App {
     });
     row.append(label, input);
     return row;
+  }
+
+  // ---------------------------------------------------------------- player extras
+
+  /** The system's player (desktop), or a local file playing in the page. */
+  private get playerSource(): 'native' | 'file' | null {
+    if (this.engine.kind === 'native' && !isAndroid && this.player) return 'native';
+    if (this.engine.kind === 'media' && this.now && !this.now.track) return 'file';
+    return null;
+  }
+
+  /** The song to look lyrics up for. Store previews (30 s from the middle of a song) don't qualify. */
+  private lyricsQuery(): LyricsQuery | null {
+    const src = this.playerSource;
+    if (src === 'native' && this.player?.title) {
+      const p = this.player;
+      return { title: p.title, artist: p.artist, album: p.album, duration: p.length };
+    }
+    const m = this.engine.media;
+    if (src === 'file' && this.now?.title) return { title: this.now.title, artist: this.now.artist, duration: Number.isFinite(m.duration) ? m.duration : 0 };
+    return null;
+  }
+
+  /** Which of seek, shuffle, repeat, volume and lyrics apply right now, and their state. */
+  private updatePlayerExtras() {
+    const src = this.playerSource;
+    const p = this.player;
+    const m = this.engine.media;
+    const t = this.t;
+
+    $('btn-shuffle').hidden = !(src === 'native' && p?.shuffle != null);
+    $('btn-shuffle').classList.toggle('on', !!p?.shuffle);
+    $('btn-shuffle').innerHTML = icons.shuffle;
+
+    const loop = src === 'native' ? p?.loop ?? null : src === 'file' ? (m.loop ? 'Track' : 'None') : null;
+    const repeat = $('btn-repeat');
+    repeat.hidden = loop === null;
+    if (loop) {
+      repeat.innerHTML = loop === 'Track' ? icons.repeatOne : icons.repeat;
+      repeat.classList.toggle('on', loop !== 'None');
+      repeat.title = t.repeat[loop];
+      repeat.setAttribute('aria-label', t.repeat[loop]);
+    }
+
+    const volume = src === 'native' ? p?.volume ?? null : src === 'file' ? m.volume : null;
+    $('volume-wrap').hidden = volume === null;
+    if (volume !== null) {
+      $('btn-volume').innerHTML = volume > 0.001 ? icons.volume : icons.volumeOff;
+      if (document.activeElement !== $('volume')) $<HTMLInputElement>('volume').value = String(volume);
+    } else $('volume-pop').hidden = true;
+
+    const length = src === 'native' ? p?.length ?? 0 : src === 'file' && Number.isFinite(m.duration) ? m.duration : 0;
+    $('seek-row').hidden = !(length > 0);
+    if (length > 0) {
+      $<HTMLInputElement>('seek').max = String(length);
+      $('seek-len').textContent = formatTime(length);
+    }
+
+    const query = this.lyricsQuery();
+    $('btn-lyrics').hidden = !query;
+    $('btn-lyrics').innerHTML = icons.lyrics;
+    $('btn-lyrics').classList.toggle('on', this.lyricsOn);
+    $('btn-lyrics').setAttribute('aria-pressed', String(this.lyricsOn));
+    this.lyrics.setTrack(query);
+    this.lyrics.setEnabled(this.lyricsOn && !!query);
+  }
+
+  private bindPlayerExtras() {
+    const seek = $<HTMLInputElement>('seek');
+    const volume = $<HTMLInputElement>('volume');
+    const m = this.engine.media;
+
+    $('btn-shuffle').addEventListener('click', () => {
+      if (this.player?.shuffle != null) mediaSet('shuffle', !this.player.shuffle);
+    });
+    $('btn-repeat').addEventListener('click', () => {
+      if (this.playerSource === 'file') {
+        m.loop = !m.loop;
+        this.updatePlayerExtras();
+        return;
+      }
+      const order = ['None', 'Playlist', 'Track'] as const;
+      const now = this.player?.loop;
+      if (now) mediaSet('loop', order[(order.indexOf(now) + 1) % order.length]);
+    });
+
+    $('btn-volume').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('volume-pop').hidden = !$('volume-pop').hidden;
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!$('volume-wrap').contains(e.target as Node)) $('volume-pop').hidden = true;
+    });
+    // Players get one call per step at most every 80 ms (each one runs playerctl).
+    let pending: number | null = null;
+    const sendVolume = () => {
+      const v = Number(volume.value);
+      if (this.playerSource === 'file') {
+        m.volume = v;
+        this.updatePlayerExtras();
+        return;
+      }
+      if (pending !== null) return;
+      pending = window.setTimeout(() => {
+        pending = null;
+        mediaSet('volume', Number(volume.value));
+      }, 80);
+    };
+    volume.addEventListener('input', sendVolume);
+    $('volume-wrap').addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        volume.value = String(Math.min(1, Math.max(0, Number(volume.value) - Math.sign(e.deltaY) * 0.05)));
+        sendVolume();
+      },
+      { passive: false },
+    );
+
+    seek.addEventListener('input', () => {
+      this.seeking = true;
+      $('seek-pos').textContent = formatTime(Number(seek.value));
+    });
+    seek.addEventListener('change', () => {
+      const to = Number(seek.value);
+      this.seeking = false;
+      if (this.playerSource === 'file') m.currentTime = to;
+      else if (this.playerSource === 'native') {
+        mediaSet('position', to);
+        // Move now; the player's own report follows.
+        const c = this.lyrics.clock;
+        c.set(to, c.length, c.playing);
+      }
+    });
+
+    $('btn-lyrics').addEventListener('click', () => this.toggleLyrics());
+  }
+
+  private toggleLyrics() {
+    this.lyricsOn = !this.lyricsOn;
+    safeSet('rv_lyrics', this.lyricsOn ? '1' : '0');
+    this.updatePlayerExtras();
+  }
+
+  /** Every frame: the song's position on the seek bar and in the lyrics. */
+  private tickPlayer(dt: number) {
+    const src = this.playerSource;
+    const clock = this.lyrics.clock;
+    if (src === 'file') {
+      const m = this.engine.media;
+      const length = Number.isFinite(m.duration) ? m.duration : 0;
+      clock.set(m.currentTime, length, !m.paused);
+      // The length is only known once the file's header is read.
+      if (length > 0 && $('seek-row').hidden) this.updatePlayerExtras();
+    }
+    this.lyrics.frame();
+    const want = this.lyrics.enabled && this.lyricsView.hasContent ? 1 : 0;
+    this.lyricsFade += (want - this.lyricsFade) * (1 - Math.exp(-dt / 0.3));
+    this.lyricsView.setOpacity(this.lyricsFade);
+
+    if (!src || this.seeking || $('seek-row').hidden) return;
+    const t = clock.now();
+    const second = Math.floor(t);
+    if (second !== this.shownSecond) {
+      this.shownSecond = second;
+      $('seek-pos').textContent = formatTime(t);
+    }
+    $<HTMLInputElement>('seek').value = String(t);
   }
 
   private cycleOverlay() {

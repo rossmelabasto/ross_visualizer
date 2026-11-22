@@ -15,11 +15,15 @@ import {
 import type { Scene } from '../gl/renderer';
 import { Stage } from '../stage';
 import { android, feedAudio, onAndroid } from '../android/native';
-import { isOverlayMode, optionOf, OVERLAY_MODES, OVERLAY_OPTIONS, type OverlayMode, type OverlayOptions } from './modes';
+import { isLyricMode, isOverlayMode, optionOf, OVERLAY_MODES, OVERLAY_OPTIONS, type OverlayMode, type OverlayOptions } from './modes';
+import { LyricsDriver } from '../lyrics/driver';
+import { LyricsView, type LyricsPosition } from '../lyrics/view';
 import { createOverlayScenes, OVERLAY_BLOOM, SHOWN_IN_SILENCE } from './scenes';
 
 // The desktop overlay: a transparent, click-through layer above every window (src-tauri sets
-// that up). Same audio and palette as the main window, but only the edge styles in ./scenes.
+// that up). Same audio and palette as the main window, but only the edge styles in ./scenes,
+// and the lyrics styles, which draw the song's lines as text (src/lyrics) over an optional
+// effect (Halo, Wave).
 
 const TRANSITION = 0.8;
 /** After this long without sound the overlay fades away, and stops drawing once it's gone. */
@@ -53,16 +57,22 @@ class OverlayApp {
   private music = 0;
   /** The pointer area last sent to the window, to avoid resending it every frame. */
   private inputKey = '';
+  private readonly lyricsView = new LyricsView();
+  private readonly lyrics = new LyricsDriver(this.lyricsView);
+  private lyricsFade = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas, true);
+    this.stage.onPalette = (p) => this.lyricsView.setPalette(p);
     for (const s of Object.values(this.scenes)) s.init(this.stage.renderer);
     const params = new URLSearchParams(location.search);
     const asked = params.get('mode');
     this.mode = isOverlayMode(asked) ? asked : 'halo';
-    // Preview only: any other parameter is a setting of that style (?mode=orbit&position=center).
-    // and ?art=<url> paints with that artwork.
-    for (const [k, v] of params) if (k !== 'mode' && k !== 'art') (this.options[this.mode] ??= {})[k] = Number.isNaN(Number(v)) ? v : Number(v);
+    // Preview only: any other parameter is a setting of that style (?mode=orbit&position=center),
+    // ?art=<url> paints with that artwork, and ?title=&artist=&length=&t= plays a song's lyrics.
+    const notOptions = new Set(['mode', 'art', 'title', 'artist', 'length', 't']);
+    for (const [k, v] of params) if (!notOptions.has(k)) (this.options[this.mode] ??= {})[k] = Number.isNaN(Number(v)) ? v : Number(v);
+    this.applyLyrics();
     this.onResize();
     window.addEventListener('resize', () => this.onResize());
     // The window only takes the pointer over Orbit's bubble: touching it fades the bubble away
@@ -83,6 +93,7 @@ class OverlayApp {
     await watchNowPlaying((n) => this.onTrack(n));
     await watchOverlayOptions((o) => {
       this.options = o;
+      this.applyLyrics();
       this.updateInput();
       this.report();
     });
@@ -121,6 +132,7 @@ class OverlayApp {
     });
     onAndroid('overlay', (o) => {
       this.options = o.options as OverlayOptions;
+      this.applyLyrics();
       if (isOverlayMode(o.mode)) this.setMode(o.mode, !first);
       first = false;
     });
@@ -132,8 +144,29 @@ class OverlayApp {
     this.prev = fade ? this.mode : null;
     this.mode = m;
     this.switchedAt = performance.now() / 1000;
+    this.applyLyrics();
     this.updateInput();
     this.report();
+  }
+
+  /** The lyrics styles: look them up only while one is on, laid out as its settings say. */
+  private applyLyrics() {
+    const m = this.mode;
+    this.lyrics.setEnabled(isLyricMode(m));
+    if (!isLyricMode(m)) return;
+    this.lyricsView.setLook({
+      layout: m === 'karaoke' ? 'karaoke' : 'subtitle',
+      position: optionOf(this.options, m, 'position') as LyricsPosition,
+      size: optionOf(this.options, m, 'size') as number,
+      color: optionOf(this.options, m, 'color') as 'cover' | 'white',
+    });
+  }
+
+  /** The WebGL style to draw: a lyrics style draws its chosen effect behind the text, or nothing. */
+  private glMode(m: OverlayMode): OverlayMode {
+    if (!isLyricMode(m)) return m;
+    const effect = optionOf(this.options, m, 'effect');
+    return isOverlayMode(effect) ? effect : m;
   }
 
   /** What the current style is really drawing with (RV_DEBUG only). */
@@ -178,8 +211,15 @@ class OverlayApp {
    */
   private preview() {
     document.body.style.background = 'linear-gradient(135deg, #1d2129, #2a2f3a)';
-    const art = new URLSearchParams(location.search).get('art');
+    const q = new URLSearchParams(location.search);
+    const art = q.get('art');
     if (art) this.stage.setCover(art);
+    const title = q.get('title');
+    if (title) {
+      const length = Number(q.get('length')) || 0;
+      this.lyrics.setTrack({ title, artist: q.get('artist') ?? '', duration: length });
+      this.lyrics.clock.set(Number(q.get('t')) || 0, length, true);
+    }
     const start = () => this.engine.useDemo().catch(() => {});
     start();
     window.addEventListener('pointerdown', start, { once: true });
@@ -191,6 +231,8 @@ class OverlayApp {
 
   private async onTrack(n: NowPlaying | null) {
     this.title = n?.title ? `${n.title}${n.artist ? ` - ${n.artist}` : ''}` : '';
+    this.lyrics.setTrack(n?.title ? { title: n.title, artist: n.artist, album: n.album, duration: n.length } : null);
+    this.lyrics.clock.set(n?.position ?? 0, n?.length ?? 0, n?.status === 'Playing');
     const key = n?.title ? n.art || this.title : null;
     if (key === this.artKey) return;
     this.artKey = key;
@@ -228,9 +270,17 @@ class OverlayApp {
       this.beatLatch = false;
     } else f = idleFeatures(this.idle, now);
 
+    // Lyrics: shown while the song plays and there are lines for it, whatever the sound does.
+    const lyricsWanted = isLyricMode(this.mode) && this.lyrics.clock.playing && this.lyricsView.hasContent ? 1 : 0;
+    this.lyricsFade += (lyricsWanted - this.lyricsFade) * (1 - Math.exp(-dt / (lyricsWanted ? 0.25 : 0.8)));
+    this.lyrics.frame();
+    this.lyricsView.setOpacity(this.lyricsFade);
+
     const playing = now - this.lastSound < 1.5 ? 1 : 0;
     this.music += (playing - this.music) * (1 - Math.exp(-dt / 1.0));
-    const want = SHOWN_IN_SILENCE.has(this.mode) || now - this.lastSound < QUIET_AFTER ? 1 : 0;
+    const gl = this.glMode(this.mode);
+    const drawsNothing = gl === this.mode && isLyricMode(gl) && !this.prev;
+    const want = !drawsNothing && (SHOWN_IN_SILENCE.has(gl) || now - this.lastSound < QUIET_AFTER) ? 1 : 0;
     this.fade += (want - this.fade) * (1 - Math.exp(-dt / (want ? 0.4 : 1.2)));
     if (this.fade < 0.003 && !want) {
       // Nothing to show: clear once and let the GPU rest until the music comes back.
@@ -251,14 +301,15 @@ class OverlayApp {
     for (const s of Object.values(this.scenes)) s.ctx = { options: this.options, music: this.music };
 
     const frame = this.stage.step(f, now, dt, this.title, 1);
-    const scene: Scene = this.scenes[this.mode];
+    const scene: Scene = this.scenes[gl];
     let prev = null;
     if (this.prev) {
       const p = (now - this.switchedAt) / TRANSITION;
-      if (p >= 1) this.prev = null;
-      else prev = { scene: this.scenes[this.prev], mix: 1 - p * p * (3 - 2 * p), bloom: OVERLAY_BLOOM[this.prev] };
+      const from = this.glMode(this.prev);
+      if (p >= 1 || from === gl) this.prev = null;
+      else prev = { scene: this.scenes[from], mix: 1 - p * p * (3 - 2 * p), bloom: OVERLAY_BLOOM[from] };
     }
-    this.stage.draw(frame, scene, OVERLAY_BLOOM[this.mode], prev, this.fade);
+    this.stage.draw(frame, scene, OVERLAY_BLOOM[gl], prev, this.fade);
   }
 }
 

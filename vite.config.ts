@@ -4,8 +4,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
-    // The overlay page is only used by the desktop app.
-    rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html' } },
+    // The overlay page and the overlay panel are used by the apps only.
+    rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html', panel: 'panel.html' } },
   },
   // Tauri runs the dev server itself and shows its own errors.
   clearScreen: false,

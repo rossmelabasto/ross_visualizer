@@ -4,6 +4,7 @@
 //! Command line (a running instance picks these up, so they work as niri key bindings):
 //!   ross-visualizer                      open the main window
 //!   ross-visualizer overlay toggle|off|next|prev|<style>
+//!   ross-visualizer panel                open or close the overlay panel (its controls only)
 //!   ross-visualizer restore              stay in the tray; bring the overlay back if it was on
 //!   ross-visualizer quit
 //!
@@ -19,6 +20,8 @@ mod audio;
 mod media;
 #[cfg(desktop)]
 mod overlay;
+#[cfg(desktop)]
+mod panel;
 #[cfg(desktop)]
 mod route;
 #[cfg(desktop)]
@@ -77,7 +80,9 @@ pub fn show_main(app: &AppHandle) {
 fn handle_args(app: &AppHandle, args: &[String]) {
     match args.first().map(String::as_str) {
         None | Some("show") => show_main(app),
+        Some("overlay") if args.get(1).is_some_and(|a| a == "panel" || a == "settings") => panel::toggle(app),
         Some("overlay") => overlay::command(app, args.get(1).map_or("toggle", String::as_str)),
+        Some("panel") => panel::toggle(app),
         Some("restore") => overlay::restore(app),
         Some("quit") => app.exit(0),
         Some(other) => eprintln!("ross-visualizer: unknown command {other:?}"),
@@ -197,12 +202,15 @@ fn run_desktop() {
             media::now_playing,
             media::artwork,
             media::media_control,
+            media::media_set,
             overlay::set_overlay,
             overlay::overlay_mode,
             overlay::overlay_supported,
             overlay::overlay_options,
             overlay::set_overlay_options,
             overlay::overlay_input,
+            panel::panel_fit,
+            panel::panel_close,
             debug_log,
             user_host,
             desktop_info,
@@ -210,6 +218,9 @@ fn run_desktop() {
         .on_page_load(move |webview, payload| {
             if payload.event() != tauri::webview::PageLoadEvent::Finished {
                 return;
+            }
+            if debug {
+                eprintln!("ross-visualizer: [{}] loaded {}", webview.label(), payload.url());
             }
             if debug {
                 let _ = webview.eval("window.__RV_DEBUG__ = true;");

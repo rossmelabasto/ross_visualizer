@@ -10,6 +10,8 @@ interface Bridge {
   stopAudio(): void;
   startMedia(): void;
   mediaControl(action: string): void;
+  /** Seek, shuffle, loop or volume (the value as JSON). Newer app versions only. */
+  mediaSet?(what: string, value: string): void;
   setFullscreen(on: boolean): void;
   requestOverlay(): void;
   setOverlay(mode: string, options: string): void;

@@ -1,4 +1,4 @@
-//! The tray icon: open the main window, pick an overlay style, quit.
+//! The tray icon: open the main window, pick an overlay style, open the overlay panel, quit.
 
 use std::sync::Mutex;
 
@@ -21,6 +21,7 @@ pub fn build(app: &App) -> tauri::Result<()> {
         checks.push((Some(id), CheckMenuItem::with_id(app, format!("overlay:{id}"), label, true, false, None::<&str>)?));
     }
     let overlay = Submenu::with_id(app, "overlay", "Overlay", crate::overlay::supported(app.handle()))?;
+    let panel = MenuItem::with_id(app, "panel", "Opciones del overlay…", crate::overlay::supported(app.handle()), None::<&str>)?;
     for (i, (_, item)) in checks.iter().enumerate() {
         overlay.append(item)?;
         if i == 0 {
@@ -29,13 +30,14 @@ pub fn build(app: &App) -> tauri::Result<()> {
     }
     app.state::<Items>().0.lock().unwrap().extend(checks);
 
-    let menu = Menu::with_items(app, &[&show, &overlay, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &overlay, &panel, &PredefinedMenuItem::separator(app)?, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("bundle icon"))
         .tooltip("ross_visualizer")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => crate::show_main(app),
+            "panel" => crate::panel::toggle(app),
             "quit" => app.exit(0),
             id => {
                 if let Some(mode) = id.strip_prefix("overlay:") {

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 /// Ids and menu labels, in menu order. src/overlay/modes.ts keeps the same ids.
-pub const MODES: [(&str, &str); 7] = [
+pub const MODES: [(&str, &str); 9] = [
     ("halo", "Halo"),
     ("horizon", "Horizonte"),
     ("orbit", "Órbita"),
@@ -17,6 +17,8 @@ pub const MODES: [(&str, &str); 7] = [
     ("embers", "Brasas"),
     ("rain", "Lluvia rOS"),
     ("wave", "Onda"),
+    ("lyrics", "Letras"),
+    ("karaoke", "Karaoke"),
 ];
 
 const LABEL: &str = "overlay";

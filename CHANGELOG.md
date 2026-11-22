@@ -2,7 +2,15 @@
 
 Everything before 1.0 is an alpha: expect rough edges and tell me about them in the [issues](https://github.com/rossmelabasto/ross_visualizer/issues).
 
-## 0.2.0
+## Unreleased
+
+### New
+
+- **Synced lyrics.** Turn them on with L or the lyrics button and the song's lines show over the scene, karaoke-style, filling in with the artwork's color as they're sung. They come from LRCLIB, a free and open lyrics database; the song's name is only sent there while lyrics are on.
+- **Two lyrics overlays:** *Lyrics*, like subtitles, and *Karaoke*. Pick where they sit, their size, their color and whether Halo or Wave goes behind them.
+- **The overlay panel:** `ross-visualizer panel` (or Super+Ctrl+O, or the tray) opens a small floating card with just the overlay's styles and settings, so you can change them without opening the app. Escape or a click outside closes it.
+- **More player controls:** a seek bar, and shuffle, repeat and volume for players that offer them to other apps (the buttons only show when they work). They also work on a local file in the web version.
+
 
 ### New
 

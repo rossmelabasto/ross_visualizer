@@ -638,6 +638,20 @@ void main() {
   }
 }
 
+/** Nothing: the lyrics styles without an effect draw only their text (outside WebGL). */
+class BlankOverlay implements Scene {
+  readonly scale = 0.25;
+  readonly straightAlpha = true;
+  ctx: OverlayContext = { options: {}, music: 0 };
+  constructor(readonly id: OverlayMode) {}
+  init() {}
+  render(r: Renderer, _frame: FrameState, target: Target) {
+    r.bindTarget(target);
+    r.gl.clearColor(0, 0, 0, 0);
+    r.gl.clear(r.gl.COLOR_BUFFER_BIT);
+  }
+}
+
 export function createOverlayScenes() {
   return {
     halo: new HaloOverlay(),
@@ -647,11 +661,13 @@ export function createOverlayScenes() {
     embers: new EmbersOverlay(),
     rain: new RainOverlay(),
     wave: new WaveOverlay(),
-  } satisfies Record<OverlayMode, OverlayScene>;
+    lyrics: new BlankOverlay('lyrics'),
+    karaoke: new BlankOverlay('karaoke'),
+  } satisfies Record<OverlayMode, Scene & { ctx: OverlayContext }>;
 }
 
 /** Bloom strength per style (straight styles skip it). */
-export const OVERLAY_BLOOM: Record<OverlayMode, number> = { halo: 0, horizon: 0, orbit: 0, curtain: 0, embers: 0.9, rain: 0.5, wave: 0 };
+export const OVERLAY_BLOOM: Record<OverlayMode, number> = { halo: 0, horizon: 0, orbit: 0, curtain: 0, embers: 0.9, rain: 0.5, wave: 0, lyrics: 0, karaoke: 0 };
 
 /** Styles that stay on screen in silence (the others fade away). */
 export const SHOWN_IN_SILENCE: ReadonlySet<OverlayMode> = new Set(['rain']);

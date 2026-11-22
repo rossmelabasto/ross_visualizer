@@ -41,8 +41,9 @@ The same page in a Tauri v2 Android build (`src-tauri/gen/android`). `NativeBrid
 The same visualizer in a [Tauri](https://tauri.app) app (`src-tauri/`). There's no source to pick: it hears the whole system and paints with the artwork of whatever is playing.
 
 - **Audio**: `pw-record` captures unlinked and `src-tauri/src/route.rs` reads PipeWire's graph (`pw-dump`) to link the default output's monitor plus apps playing on other outputs, or a single app picked in Settings. It streams raw PCM to the page as binary IPC messages; `src/audio/pcm.ts` does the same Blackman-windowed FFT an `AnalyserNode` does, so the beat detector is shared with the web.
-- **What's playing**: `playerctl` follows every MPRIS player and picks the one that's playing; the artwork is fetched natively (no CORS, `file://` works) and the dock's play/next buttons drive that player.
-- **Overlay**: a transparent window on the layer-shell *overlay* layer, anchored to the screen edges, with no keyboard focus and an empty input region, so clicks reach the windows underneath. Seven styles: *Halo* (the screen's frame glows, spectrum laid around it), *Horizon* (mirrored bars along the bottom), *Orbit* (a bubble with the kaleidoscope, ringed by the spectrum), *Curtain* (aurora hanging from the top), *Embers*, *rOS rain* and *Wave*. Each style has its own settings in the main window (Halo's color, which edge Horizon and Wave sit on and how tall, where Orbit sits and how big); Orbit's bubble fades out of the way when the mouse touches it. Most styles fade out after a few seconds of silence and stop drawing; rOS rain stays, in glitchy lime, and takes the artwork's colors when music plays.
+- **What's playing**: `playerctl` follows every MPRIS player and picks the one that's playing; the artwork is fetched natively (no CORS, `file://` works). The player bar drives it: previous, play/pause, next, a seek bar, and shuffle, repeat and volume when that player has them (each player is asked once which it supports). The position comes with every change `playerctl --follow` reports and is checked every 2 s; in between the page counts it forward (`src/media/clock.ts`).
+- **Lyrics**: synced lyrics from [LRCLIB](https://lrclib.net) (free, open, no key), timed line by line. In the main window they show karaoke-style over the scene (L or the lyrics button); in the overlay there are two lyrics styles. They're only looked up while shown: then the song's title, artist, album and length go to LRCLIB, and the answer is kept so each song is asked once.
+- **Overlay**: a transparent window on the layer-shell *overlay* layer, anchored to the screen edges, with no keyboard focus and an empty input region, so clicks reach the windows underneath. Nine styles: *Halo* (the screen's frame glows, spectrum laid around it), *Horizon* (mirrored bars along the bottom), *Orbit* (a bubble with the kaleidoscope, ringed by the spectrum), *Curtain* (aurora hanging from the top), *Embers*, *rOS rain*, *Wave*, and two with the song's lyrics: *Lyrics* (subtitles) and *Karaoke* (the line fills in as it's sung), each with Halo or Wave behind if you like. Each style has its own settings in the main window and in the **overlay panel** (`ross-visualizer panel`: a small floating card with only the overlay's controls, also in the tray menu) (Halo's color, which edge Horizon and Wave sit on and how tall, where Orbit sits and how big); Orbit's bubble fades out of the way when the mouse touches it. Most styles fade out after a few seconds of silence and stop drawing; rOS rain stays, in glitchy lime, and takes the artwork's colors when music plays.
 
 Needs PipeWire (`pw-record`), `playerctl`, `webkit2gtk-4.1` and `gtk-layer-shell` (Wayland compositors with layer-shell: niri, Hyprland, Sway, KDE…).
 
@@ -50,7 +51,8 @@ Needs PipeWire (`pw-record`), `playerctl`, `webkit2gtk-4.1` and `gtk-layer-shell
 npm run desktop                  # dev build with hot reload
 scripts/install-desktop.sh       # release build into ~/.local/bin with a launcher
 ross-visualizer                  # open the window (it also lives in the tray)
-ross-visualizer overlay toggle   # or off | next | prev | halo | horizon | orbit | curtain | embers | rain | wave
+ross-visualizer overlay toggle   # or off | next | prev | halo | horizon | orbit | curtain | embers | rain | wave | lyrics | karaoke
+ross-visualizer panel            # open or close the overlay panel
 ```
 
 A running instance picks up these commands, so they work as key bindings ([INSTALL.md](docs/INSTALL.md#keyboard-shortcuts) has them for niri, Hyprland, Sway and KDE), e.g. in niri:
@@ -58,9 +60,10 @@ A running instance picks up these commands, so they work as key bindings ([INSTA
 ```kdl
 Mod+Ctrl+V { spawn "ross-visualizer" "overlay" "toggle"; }
 Mod+Ctrl+B { spawn "ross-visualizer" "overlay" "next"; }
+Mod+Ctrl+O { spawn "ross-visualizer" "panel"; }
 ```
 
-Nothing is uploaded: all the audio analysis happens in your browser.
+Nothing is uploaded: all the audio analysis happens in your browser. The only thing that leaves is the song's name, to LRCLIB, and only while lyrics are on.
 
 ## How it works
 

@@ -18,6 +18,16 @@ export interface NowPlaying {
   artist: string;
   /** https:// or file:// URL of the artwork, as the player publishes it. */
   art: string;
+  album: string;
+  /** Seconds; 0 when the player doesn't say. */
+  length: number;
+  /** Seconds, when this was reported (it moves on by itself while playing: see TrackClock). */
+  position: number;
+  /** null: the player has no such control. */
+  shuffle: boolean | null;
+  loop: 'None' | 'Track' | 'Playlist' | null;
+  /** 0–1. */
+  volume: number | null;
 }
 
 const core = () => import('@tauri-apps/api/core');
@@ -96,6 +106,20 @@ export async function mediaControl(action: 'play-pause' | 'next' | 'previous') {
   }
   const { invoke } = await core();
   await invoke('media_control', { action });
+}
+
+/** Seek (seconds), shuffle, loop or volume (0–1) on the player we're showing. */
+export async function mediaSet(what: 'position', value: number): Promise<void>;
+export async function mediaSet(what: 'volume', value: number): Promise<void>;
+export async function mediaSet(what: 'shuffle', value: boolean): Promise<void>;
+export async function mediaSet(what: 'loop', value: 'None' | 'Track' | 'Playlist'): Promise<void>;
+export async function mediaSet(what: string, value: unknown) {
+  if (isAndroid) {
+    window.RossAndroid?.mediaSet?.(what, JSON.stringify(value));
+    return;
+  }
+  const { invoke } = await core();
+  await invoke('media_set', { what, value });
 }
 
 /** Turn the overlay on with a style, or off with null. */
