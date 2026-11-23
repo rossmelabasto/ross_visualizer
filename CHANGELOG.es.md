@@ -17,6 +17,7 @@ Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los c
 
 ### Arreglos
 
+- Más liviana en la compu: abrir y cerrar el panel o apagar y prender el overlay dejaba un proceso de ~100 MB cada vez (ahora se reutilizan), la ventana escondida y el overlay apagado ya no reciben el audio, y el overlay se dibuja a 30 cuadros por segundo por defecto (cerca de un tercio menos de CPU; 60 es una opción).
 - Android: a veces la música dejaba de mover las escenas aunque siguiera sonando, sobre todo con la app y el overlay abiertos a la vez (cada uno le quitaba el audio al otro). Ahora comparten uno, y si Android lo corta vuelve solo en segundos.
 - Las letras podían volver un instante a la línea anterior al cambiar de línea.
 

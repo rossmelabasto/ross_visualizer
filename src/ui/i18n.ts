@@ -45,8 +45,10 @@ const es = {
   overlay: 'Overlay',
   overlayOff: 'Apagado',
   overlays: { halo: 'Halo', horizon: 'Horizonte', orbit: 'Órbita', curtain: 'Cortina', embers: 'Brasas', rain: 'Lluvia rOS', wave: 'Onda', lyrics: 'Letras' },
-  overlayOption: { position: 'Posición', height: 'Altura', size: 'Tamaño', color: 'Color', intensity: 'Intensidad', inside: 'Adentro', opacity: 'Opacidad', softness: 'Suavidad', effect: 'Detrás', style: 'Estilo' } as Record<string, string>,
+  overlayOption: { position: 'Posición', height: 'Altura', size: 'Tamaño', color: 'Color', intensity: 'Intensidad', inside: 'Adentro', opacity: 'Opacidad', softness: 'Suavidad', effect: 'Detrás', style: 'Estilo', fps: 'Cuadros por segundo' } as Record<string, string>,
   overlayValue: {
+    fps30: '30 · ahorro',
+    fps60: '60 · fluido',
     none: 'Nada',
     halo: 'Halo',
     horizon: 'Horizonte',
@@ -225,8 +227,10 @@ const en: Strings = {
   overlay: 'Overlay',
   overlayOff: 'Off',
   overlays: { halo: 'Halo', horizon: 'Horizon', orbit: 'Orbit', curtain: 'Curtain', embers: 'Embers', rain: 'rOS rain', wave: 'Wave', lyrics: 'Lyrics' },
-  overlayOption: { position: 'Position', height: 'Height', size: 'Size', color: 'Color', intensity: 'Intensity', inside: 'Inside', opacity: 'Opacity', softness: 'Softness', effect: 'Behind', style: 'Style' },
+  overlayOption: { position: 'Position', height: 'Height', size: 'Size', color: 'Color', intensity: 'Intensity', inside: 'Inside', opacity: 'Opacity', softness: 'Softness', effect: 'Behind', style: 'Style', fps: 'Frames per second' },
   overlayValue: {
+    fps30: '30 · saver',
+    fps60: '60 · smooth',
     none: 'Nothing',
     halo: 'Halo',
     horizon: 'Horizon',

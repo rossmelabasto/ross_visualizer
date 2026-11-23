@@ -17,6 +17,7 @@ Everything before 1.0 is an alpha: expect rough edges and tell me about them in 
 
 ### Fixed
 
+- Lighter on the computer: opening and closing the panel or turning the overlay off and on left a ~100 MB process behind each time (they're now reused), the hidden window and the overlay while off no longer get the audio, and the overlay draws at 30 frames per second by default (about a third less CPU; 60 is a setting).
 - Android: the music stopped moving the visuals now and then while it kept playing, mostly with the app and the overlay open at once (each took the audio from the other). They now share one, and if Android cuts it off it comes back by itself within seconds.
 - Lyrics could flicker back to the previous line for an instant when a line changed.
 

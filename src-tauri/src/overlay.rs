@@ -129,9 +129,16 @@ pub fn set(app: &AppHandle, mode: Option<&str>) {
         state.input.lock().unwrap().clear();
     }
     let handle = app.clone();
+    // Turned off, the overlay is hidden rather than closed, and shown again when turned back
+    // on: WebKitGTK keeps a closed window's web process alive (about 100 MB each time).
     let _ = app.run_on_main_thread(move || match (mode, handle.get_webview_window(LABEL)) {
         (None, Some(win)) => {
-            let _ = win.destroy();
+            let _ = win.hide();
+        }
+        (Some(_), Some(win)) if !win.is_visible().unwrap_or(true) => {
+            if let Err(e) = show(&handle, &win) {
+                eprintln!("ross-visualizer: can't show the overlay: {e}");
+            }
         }
         (Some(_), None) => {
             if let Err(e) = create(&handle) {
@@ -159,6 +166,20 @@ pub fn command(app: &AppHandle, what: &str) {
         id if find(id).is_some() => set(app, Some(id)),
         other => eprintln!("ross-visualizer: unknown overlay style {other:?}"),
     }
+}
+
+/// Show the hidden overlay again, letting every click through as when it was created.
+fn show(app: &AppHandle, win: &tauri::WebviewWindow) -> tauri::Result<()> {
+    app.state::<State>().input.lock().unwrap().clear();
+    win.show()?;
+    win.set_ignore_cursor_events(true)?;
+    #[cfg(target_os = "linux")]
+    {
+        let gtk_win = win.gtk_window()?;
+        let handle = app.clone();
+        gtk::glib::idle_add_local_once(move || apply_input(&handle, &gtk_win));
+    }
+    Ok(())
 }
 
 fn create(app: &AppHandle) -> tauri::Result<()> {

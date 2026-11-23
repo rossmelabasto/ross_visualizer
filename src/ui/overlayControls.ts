@@ -43,6 +43,40 @@ export function opacityRow(c: Pick<OverlayControls, 't' | 'options' | 'setOption
   return row;
 }
 
+/** How often the overlay redraws, for every style (options.all.fps): 30 by default, 60 if asked. */
+export const OVERLAY_FPS = [30, 60] as const;
+export function overlayFps(options: OverlayOptions | null): number {
+  const fps = Number(options?.all?.fps);
+  return (OVERLAY_FPS as readonly number[]).includes(fps) ? fps : OVERLAY_FPS[0];
+}
+
+/** Every frame is a full-screen transparent surface to blend: 30 per second costs about a third less. */
+export function fpsRow(c: Pick<OverlayControls, 't' | 'options' | 'setOptions'>): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'overlay-option';
+  row.dataset.key = 'fps';
+  const label = document.createElement('span');
+  label.textContent = c.t.overlayOption.fps;
+  const group = document.createElement('div');
+  group.className = 'seg';
+  const current = overlayFps(c.options());
+  for (const fps of OVERLAY_FPS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.value = String(fps);
+    b.textContent = fps === 30 ? c.t.overlayValue.fps30 : c.t.overlayValue.fps60;
+    b.classList.toggle('on', fps === current);
+    b.addEventListener('click', () => {
+      group.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      const now = c.options() ?? {};
+      c.setOptions({ ...now, all: { ...now.all, fps } });
+    });
+    group.appendChild(b);
+  }
+  row.append(label, group);
+  return row;
+}
+
 /** "Off" and every style, the current one marked. */
 export function renderOverlayModes(box: HTMLElement, c: OverlayControls) {
   box.innerHTML = '';
@@ -115,5 +149,6 @@ export function renderOverlayOptions(box: HTMLElement, c: OverlayControls) {
       box.appendChild(row);
     }
   }
+  if (all) box.appendChild(fpsRow(c));
   for (const row of c.extraRows?.() ?? []) box.appendChild(row);
 }

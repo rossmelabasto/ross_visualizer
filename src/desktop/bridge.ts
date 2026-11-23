@@ -211,6 +211,12 @@ export async function backdropColors(rects: [number, number, number, number][], 
   return invoke<[number, number, number][] | null>('backdrop_colors', { rects, columns }).catch(() => null);
 }
 
+/** Stop (or resume) getting audio in this window: the main window while hidden, the overlay while off. */
+export async function audioPause(paused: boolean) {
+  const { invoke } = await core();
+  await invoke('audio_pause', { paused }).catch(() => {});
+}
+
 /** Where the overlay window takes the pointer, as [x, y, w, h] rectangles in CSS pixels. */
 export async function overlayInput(rects: [number, number, number, number][]) {
   const { invoke } = await core();

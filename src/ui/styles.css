@@ -591,6 +591,9 @@ kbd {
 .overlay-option .seg {
   grid-template-columns: repeat(3, 1fr);
 }
+.overlay-option[data-key='fps'] .seg {
+  grid-template-columns: repeat(2, 1fr);
+}
 .spots {
   display: grid;
   grid-template-columns: repeat(3, 34px);

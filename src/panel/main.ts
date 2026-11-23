@@ -111,6 +111,12 @@ if (native) {
   window.addEventListener('blur', () => {
     if (focused) close();
   });
+  // Shown again after being hidden: draw the current state and fit to it.
+  const { listen } = await import('@tauri-apps/api/event');
+  await listen('panel-shown', () => {
+    focused = false;
+    render();
+  });
   await watchOverlayOptions((o) => {
     const fromHere = JSON.stringify(o) === sent;
     options = o;

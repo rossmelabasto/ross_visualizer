@@ -23,6 +23,7 @@ import {
   setAudioSource,
   watchAudioSources,
   type AudioSources,
+  audioPause,
   mediaControl,
   mediaSet,
   setOverlay,
@@ -908,6 +909,10 @@ export class App {
       });
       if (!safeGet('rv_tour')) this.tour.open();
       await streamSystemAudio(analyser);
+      // Hidden in the tray, this window doesn't need the audio: each chunk costs the app's main thread.
+      const followVisibility = () => audioPause(document.hidden);
+      document.addEventListener('visibilitychange', followVisibility);
+      followVisibility();
       await watchNowPlaying((n) => this.onSystemTrack(n));
       await watchOverlayOptions((o) => {
         // Controls are drawn once per style: redrawing them mid-drag would drop the slider.

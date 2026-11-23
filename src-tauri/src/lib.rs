@@ -198,6 +198,7 @@ fn run_desktop() {
         .manage(tray::Items::default())
         .invoke_handler(tauri::generate_handler![
             audio::audio_subscribe,
+            audio::audio_pause,
             audio::audio_sources,
             audio::set_audio_source,
             media::now_playing,
@@ -250,9 +251,14 @@ fn run_desktop() {
             // Closing the main window quits, unless the overlay is on: then the app stays in
             // the tray to keep drawing it.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" && overlay::current(window.app_handle()).is_some() {
-                    api.prevent_close();
-                    let _ = window.hide();
+                if window.label() == "main" {
+                    if overlay::current(window.app_handle()).is_some() {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        // The overlay and the panel may still be there, hidden: quit outright.
+                        window.app_handle().exit(0);
+                    }
                 }
             }
         })

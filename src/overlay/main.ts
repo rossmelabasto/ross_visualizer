@@ -4,6 +4,7 @@ import { PcmAnalyser } from '../audio/pcm';
 import {
   artworkUrl,
   backdropColors,
+  audioPause,
   debugLog,
   isDesktop,
   overlayInput,
@@ -18,6 +19,7 @@ import { Stage } from '../stage';
 import { android, feedAudio, onAndroid } from '../android/native';
 import { isLyricMode, isOverlayMode, optionOf, OVERLAY_MODES, OVERLAY_OPTIONS, type OverlayMode, type OverlayOptions } from './modes';
 import { LyricsDriver } from '../lyrics/driver';
+import { overlayFps } from '../ui/overlayControls';
 import { LyricsView, type LyricsLook, type LyricStyle, type LyricsPosition } from '../lyrics/view';
 import { createOverlayScenes, OVERLAY_BLOOM, SHOWN_IN_SILENCE } from './scenes';
 
@@ -62,6 +64,10 @@ class OverlayApp {
   private readonly lyrics = new LyricsDriver(this.lyricsView);
   private lyricsFade = 0;
   private measuring = false;
+  /** Preview only: ?fps= overrides the setting. */
+  private readonly fpsParam = Number(new URLSearchParams(location.search).get('fps')) || 0;
+  /** Off (the window is hidden, not closed): no audio, no drawing. */
+  private paused = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas, true);
@@ -102,6 +108,7 @@ class OverlayApp {
     });
     let first = true;
     await watchOverlay((m) => {
+      this.setPaused(!isOverlayMode(m));
       if (!isOverlayMode(m)) return;
       // The style the overlay was opened with: no cross-fade from the default.
       this.setMode(m, !first);
@@ -151,9 +158,22 @@ class OverlayApp {
     this.prev = fade ? this.mode : null;
     this.mode = m;
     this.switchedAt = performance.now() / 1000;
-    this.applyLyrics();
+    if (!this.paused) this.applyLyrics();
     this.updateInput();
     this.report();
+  }
+
+  /** Turned off, the overlay is only hidden: stop taking audio and drawing until it's back. */
+  private setPaused(paused: boolean) {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    audioPause(paused);
+    this.lyrics.setEnabled(!paused && isLyricMode(this.mode));
+    if (paused) {
+      this.lyricsView.setOpacity(0);
+      this.lyricsFade = 0;
+      this.fade = 0;
+    }
   }
 
   /** The lyrics styles: look them up only while one is on, laid out as its settings say. */
@@ -288,6 +308,7 @@ class OverlayApp {
   }
 
   private analyze() {
+    if (this.paused) return;
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, Math.max(0.001, now - this.lastAnalysis));
     this.lastAnalysis = now;
@@ -297,7 +318,12 @@ class OverlayApp {
 
   private loop(ts: number) {
     requestAnimationFrame((t) => this.loop(t));
+    if (this.paused) return;
     const now = ts / 1000;
+    // The frame rate setting (30 by default): every frame is a full-screen transparent surface
+    // the compositor has to blend, and at 30 the overlay costs about a third less.
+    const fps = this.fpsParam || overlayFps(this.options);
+    if (now - this.last < 1 / fps - 0.004) return;
     const dt = Math.min(0.1, Math.max(0.001, now - this.last));
     this.last = now;
 

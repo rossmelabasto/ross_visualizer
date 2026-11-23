@@ -2,6 +2,7 @@
 //! into it (everything that plays, or one app). We pass the raw PCM (mono f32 at 48 kHz) to
 //! every window that asked for it, as binary IPC messages.
 
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,6 +29,9 @@ pub struct Capture {
 struct Inner {
     /// One channel per window label; a reloaded page replaces its old one.
     listeners: Vec<(String, Channel<InvokeResponseBody>)>,
+    /// Windows that don't want audio right now (the main window hidden in the tray, the overlay
+    /// off): every chunk is a message through the main thread, so they're skipped.
+    paused: HashSet<String>,
     child: Option<Child>,
     /// pw-link watching the graph for new and gone streams.
     watcher: Option<Child>,
@@ -43,6 +47,7 @@ impl Default for Inner {
     fn default() -> Self {
         Inner {
             listeners: vec![],
+            paused: HashSet::new(),
             child: None,
             watcher: None,
             pid: None,
@@ -76,6 +81,15 @@ impl Capture {
             thread::spawn(move || route(shared, dirty));
             let shared = self.inner.clone();
             thread::spawn(move || fill_silence(shared));
+        }
+    }
+
+    fn pause(&self, label: &str, paused: bool) {
+        let mut inner = self.inner.lock().unwrap();
+        if paused {
+            inner.paused.insert(label.to_string());
+        } else {
+            inner.paused.remove(label);
         }
     }
 
@@ -123,6 +137,12 @@ fn spawn() -> std::io::Result<Child> {
         .spawn()
 }
 
+/// A chunk to every window that wants audio; windows that are gone drop out.
+fn send(inner: &mut Inner, chunk: &[u8]) {
+    let Inner { listeners, paused, .. } = inner;
+    listeners.retain(|(label, ch)| paused.contains(label) || ch.send(InvokeResponseBody::Raw(chunk.to_vec())).is_ok());
+}
+
 /// Nothing linked (nothing plays, or the chosen app is quiet) means no data at all: send
 /// silence then, or the page would keep analysing the last sound it got.
 fn fill_silence(shared: Arc<Mutex<Inner>>) {
@@ -134,7 +154,7 @@ fn fill_silence(shared: Arc<Mutex<Inner>>) {
             return;
         }
         if inner.last_data.elapsed() > Duration::from_millis(80) {
-            inner.listeners.retain(|(_, ch)| ch.send(InvokeResponseBody::Raw(zeros.clone())).is_ok());
+            send(&mut inner, &zeros);
         }
     }
 }
@@ -257,7 +277,7 @@ fn run(shared: Arc<Mutex<Inner>>) {
             }
             let mut inner = shared.lock().unwrap();
             inner.last_data = Instant::now();
-            inner.listeners.retain(|(_, ch)| ch.send(InvokeResponseBody::Raw(buf.clone())).is_ok());
+            send(&mut inner, &buf);
             if inner.listeners.is_empty() {
                 if let Some(mut c) = inner.child.take() {
                     let _ = c.kill();
@@ -288,6 +308,12 @@ pub fn audio_subscribe(window: tauri::WebviewWindow, capture: tauri::State<'_, C
         return;
     }
     capture.subscribe(window.app_handle().clone(), window.label().to_string(), on_chunk);
+}
+
+/// A window stops (or resumes) getting audio: the main window while hidden, the overlay while off.
+#[tauri::command]
+pub fn audio_pause(window: tauri::WebviewWindow, capture: tauri::State<'_, Capture>, paused: bool) {
+    capture.pause(window.label(), paused);
 }
 
 #[tauri::command]

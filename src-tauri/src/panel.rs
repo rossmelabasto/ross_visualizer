@@ -7,7 +7,7 @@
 //! tile. It takes the keyboard when clicked (Escape closes it). Elsewhere it's a plain window
 //! kept on top.
 
-use tauri::{AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "panel";
 const WIDTH: f64 = 340.0;
@@ -15,15 +15,50 @@ const MARGIN: i32 = 12;
 
 /// Open the panel, or close it when it's open. Callable from any thread (a second instance's
 /// arguments arrive on D-Bus's): GTK work happens on the main one, once the app is running.
+///
+/// The panel is made once and then hidden and shown: WebKitGTK keeps a closed window's web
+/// process alive (about 100 MB each time), and a hidden one opens again at once.
 pub fn toggle(app: &AppHandle) {
     let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        if let Some(win) = handle.get_webview_window(LABEL) {
-            let _ = win.destroy();
-        } else if let Err(e) = create(&handle) {
-            eprintln!("ross-visualizer: can't open the overlay panel: {e}");
+    let _ = app.run_on_main_thread(move || match handle.get_webview_window(LABEL) {
+        Some(win) if win.is_visible().unwrap_or(false) => hide(&win),
+        Some(win) => show(&handle, &win),
+        None => {
+            if let Err(e) = create(&handle) {
+                eprintln!("ross-visualizer: can't open the overlay panel: {e}");
+            }
         }
     });
+}
+
+fn hide(win: &tauri::WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    if let Ok(gtk_win) = win.gtk_window() {
+        use gtk::prelude::*;
+        gtk_win.hide();
+        return;
+    }
+    let _ = win.hide();
+}
+
+fn show(app: &AppHandle, win: &tauri::WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    if crate::overlay::supported(app) {
+        if let Ok(gtk_win) = win.gtk_window() {
+            use gtk::prelude::*;
+            gtk_win.show_all();
+        }
+    } else {
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+    // The page redraws (the style may have changed meanwhile) and fits itself again.
+    let _ = app.emit_to(LABEL, "panel-shown", ());
 }
 
 fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -87,7 +122,10 @@ pub fn panel_fit(app: AppHandle, height: f64) {
 
 #[tauri::command]
 pub fn panel_close(app: AppHandle) {
-    if let Some(win) = app.get_webview_window(LABEL) {
-        let _ = win.destroy();
-    }
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = handle.get_webview_window(LABEL) {
+            hide(&win);
+        }
+    });
 }
