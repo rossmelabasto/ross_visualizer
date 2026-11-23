@@ -2,7 +2,7 @@
 // while lyrics are wanted, so nothing is sent to LRCLIB otherwise) and moves the lines along.
 
 import { TrackClock } from '../media/clock';
-import { findLyrics, type LyricsQuery } from './lrclib';
+import { findLyrics, type Lyrics, type LyricsQuery } from './lrclib';
 import type { LyricsPulse, LyricsView } from './view';
 
 export class LyricsDriver {
@@ -10,6 +10,8 @@ export class LyricsDriver {
   private query: LyricsQuery | null = null;
   private key = '';
   private loadedKey = '';
+  /** What was found for loadedKey, to show again when lyrics are turned back on. */
+  private found: Lyrics | null = null;
   private on = false;
   /** Bumped on every change, so a slow answer for an old song is dropped. */
   private token = 0;
@@ -48,13 +50,18 @@ export class LyricsDriver {
       this.view.setLyrics(null, 'off');
       return;
     }
-    if (key === this.loadedKey) return;
+    if (key === this.loadedKey) {
+      // Turned off and on again on the same song: show what was found (setEnabled(false) cleared it).
+      this.view.setLyrics(this.found, this.found?.synced?.length ? 'ready' : 'none');
+      return;
+    }
     const token = ++this.token;
     this.view.setLyrics(null, 'searching');
     try {
       const lyrics = await findLyrics(q);
       if (token !== this.token) return;
       this.loadedKey = key;
+      this.found = lyrics;
       this.view.setLyrics(lyrics, lyrics?.synced?.length ? 'ready' : 'none');
     } catch {
       if (token !== this.token) return;

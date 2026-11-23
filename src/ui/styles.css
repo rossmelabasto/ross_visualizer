@@ -1094,14 +1094,22 @@ a.share {
 }
 
 /* ---------- player: seek, shuffle, repeat, volume, lyrics ---------- */
+/* Two rows: the seek bar, and the buttons, which never wrap (a narrow bar would push the last
+   ones onto a row of their own). */
 .player-bar {
   position: relative;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+.player-buttons {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
 .seek-row {
-  order: -1;
-  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: 8px;

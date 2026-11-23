@@ -8,9 +8,19 @@ export class TrackClock {
   /** Seconds; 0 when unknown. */
   length = 0;
 
-  /** A fresh report from the player. */
+  /**
+   * A fresh report from the player. While playing, a report a little behind where the clock
+   * already is (players report often, each a few hundredths late) is ignored: stepping back
+   * would show the previous lyrics line again for a moment. A real seek back is bigger.
+   */
   set(position: number, length: number, playing: boolean) {
-    this.position = Math.max(0, position || 0);
+    const p = Math.max(0, position || 0);
+    const behind = this.now() - p;
+    if (playing && this.playing && behind > 0 && behind < 0.6) {
+      this.length = Math.max(0, length || 0);
+      return;
+    }
+    this.position = p;
     this.length = Math.max(0, length || 0);
     this.playing = playing;
     this.at = performance.now() / 1000;

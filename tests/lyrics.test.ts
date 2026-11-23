@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cleanTitle, lineAt, parseLrc } from '../src/lyrics/lrclib';
 import { formatTime, TrackClock } from '../src/media/clock';
-import { negativeOf } from '../src/lyrics/view';
+import { negativeOf, type LyricsView } from '../src/lyrics/view';
+import { LyricsDriver } from '../src/lyrics/driver';
 
 describe('parseLrc', () => {
   it('reads timed lines in order', () => {
@@ -77,5 +78,42 @@ describe('negativeOf', () => {
     // Mid grey's inverse is mid grey: pushed apart.
     expect(Math.abs(luma(negativeOf([128, 128, 128])) - 0.5)).toBeGreaterThan(0.2);
     expect(luma(negativeOf([200, 200, 200]))).toBeLessThanOrEqual(0.21);
+  });
+});
+
+describe('LyricsDriver', () => {
+  it('shows the same song again after turning lyrics off and on', async () => {
+    const calls: string[] = [];
+    const view = { setLyrics: (_l: unknown, state: string) => calls.push(state), update: () => {} };
+    const lrc = { syncedLyrics: '[00:01.00]hello', plainLyrics: 'hello', instrumental: false, duration: 100 };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify(lrc), { status: 200 })) as typeof fetch;
+    try {
+      const driver = new LyricsDriver(view as unknown as LyricsView);
+      driver.setEnabled(true);
+      driver.setTrack({ title: 'Off and on', artist: 'Test', duration: 100 });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.at(-1)).toBe('ready');
+      driver.setEnabled(false);
+      expect(calls.at(-1)).toBe('off');
+      driver.setEnabled(true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.at(-1)).toBe('ready');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
+
+describe('TrackClock while playing', () => {
+  it('ignores small steps back but takes seeks', async () => {
+    const c = new TrackClock();
+    c.set(10, 100, true);
+    await new Promise((r) => setTimeout(r, 120));
+    const before = c.now();
+    c.set(10.05, 100, true);
+    expect(c.now()).toBeGreaterThanOrEqual(before);
+    c.set(3, 100, true);
+    expect(c.now()).toBeLessThan(3.1);
   });
 });
