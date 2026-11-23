@@ -10,7 +10,7 @@
 //!
 //! Debugging: RV_DEBUG=1 logs the main loop's lag, the captured level and what the pages
 //! report (`debug_log`); RV_TEST_SCRIPT=file.js runs that script in the main window once
-//! it has loaded (scripts/e2e/).
+//! it has loaded, and RV_TEST_PANEL_SCRIPT=file.js in the overlay panel (scripts/e2e/).
 
 // The desktop app is everything below; on Android the same page runs with the native parts
 // of android/ (gen/android), so only what both share is built there.
@@ -187,6 +187,7 @@ pub fn run() {
 fn run_desktop() {
     let debug = std::env::var_os("RV_DEBUG").is_some();
     let test_script = std::env::var("RV_TEST_SCRIPT").ok().and_then(|f| std::fs::read_to_string(f).ok());
+    let panel_script = std::env::var("RV_TEST_PANEL_SCRIPT").ok().and_then(|f| std::fs::read_to_string(f).ok());
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             handle_args(app, argv.get(1..).unwrap_or_default());
@@ -227,6 +228,9 @@ fn run_desktop() {
                 let _ = webview.eval("window.__RV_DEBUG__ = true;");
             }
             if let (Some(script), "main") = (&test_script, webview.label()) {
+                let _ = webview.eval(script);
+            }
+            if let (Some(script), "panel") = (&panel_script, webview.label()) {
                 let _ = webview.eval(script);
             }
         })
