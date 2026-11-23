@@ -55,6 +55,29 @@
                 android:value="Draws a music visualizer above other apps while music plays" />
         </service>
 
+        <!-- Opens the floating panel from the notification, and turns the overlay on from the
+             tile: an invisible activity, so the shade closes and the service may start. -->
+        <activity
+            android:name=".OverlayActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Quick Settings tile: the overlay on and off. -->
+        <service
+            android:name=".OverlayTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

@@ -172,8 +172,17 @@ export async function watchOverlayOptions(cb: (options: OverlayOptions) => void)
   cb(await invoke<OverlayOptions>('overlay_options'));
 }
 
-/** On Android the settings of every style live in the page (localStorage) and go to the service. */
+/**
+ * On Android the app keeps every style's settings (OverlayPrefs), since the floating panel
+ * changes them too; localStorage is the fallback for app versions without that.
+ */
 export function androidOverlayOptions(): OverlayOptions {
+  try {
+    const native = JSON.parse(window.RossAndroid?.state() ?? '{}').overlayOptions;
+    if (native && typeof native === 'object' && Object.keys(native).length) return native as OverlayOptions;
+  } catch {
+    /* fall back */
+  }
   try {
     return JSON.parse(localStorage.getItem('rv_overlay_options') || '{}') as OverlayOptions;
   } catch {

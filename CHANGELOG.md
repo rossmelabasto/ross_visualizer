@@ -11,8 +11,14 @@ Everything before 1.0 is an alpha: expect rough edges and tell me about them in 
 - **A lyrics overlay** over all your windows: pick the style, where it sits, its size, its color and any other overlay style to go behind it (Halo, Orbit, rOS rain…).
 - **Negative lyrics:** each letter takes the opposite color of what's behind it, so they read over anything, dark or light.
 - **The overlay panel:** `ross-visualizer panel` (or Super+Ctrl+O, or the tray) opens a small floating card with just the overlay's styles and settings, so you can change them without opening the app. Escape or a click outside closes it.
+- **The overlay without opening the app, on Android:** its notification has *Next style*, *Settings* (a floating panel with the styles and their settings, over any app) and *Turn off*, and a Quick Settings tile turns it on and off.
+- **Lyrics, seek, shuffle, repeat and volume on Android too**, for players that offer them (Spotify does).
 - **More player controls:** a seek bar, and shuffle, repeat and volume for players that offer them to other apps (the buttons only show when they work). They also work on a local file in the web version.
 
+### Fixed
+
+- Android: the music stopped moving the visuals now and then while it kept playing, mostly with the app and the overlay open at once (each took the audio from the other). They now share one, and if Android cuts it off it comes back by itself within seconds.
+- Lyrics could flicker back to the previous line for an instant when a line changed.
 
 ### New
 

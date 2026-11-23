@@ -2,4 +2,8 @@
 <resources>
   <string name="overlay_on">El overlay está activo. Toca para abrir la app.</string>
   <string name="overlay_stop">Apagar</string>
+  <string name="overlay_next">Siguiente estilo</string>
+  <string name="overlay_settings">Ajustes</string>
+  <string name="tile_label">Visualizer</string>
+  <string name="tile_off">Overlay apagado</string>
 </resources>

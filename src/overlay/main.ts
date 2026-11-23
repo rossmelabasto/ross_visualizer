@@ -123,6 +123,8 @@ class OverlayApp {
     });
     onAndroid('media', (m) => {
       this.title = m?.title ? `${m.title}${m.artist ? ` - ${m.artist}` : ''}` : '';
+      this.lyrics.setTrack(m?.title ? { title: m.title, artist: m.artist, album: m.album, duration: m.length } : null);
+      this.lyrics.clock.set(m?.position ?? 0, m?.length ?? 0, m?.status === 'Playing');
       if (!m?.title) {
         if (this.artKey !== null) this.stage.setCover(null, 3);
         this.artKey = null;

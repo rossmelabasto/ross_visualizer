@@ -38,6 +38,8 @@ export interface AndroidState {
   overlayAllowed: boolean;
   /** The overlay style that's on, or null. */
   overlay: string | null;
+  /** Every style's settings as the app keeps them (also changed from the floating panel). */
+  overlayOptions?: Record<string, Record<string, string | number>>;
   sdk: number;
 }
 
@@ -56,6 +58,17 @@ export interface AndroidMedia {
   artKey: string;
   /** Only present when the artwork changed: a data: URL, or '' when there is none. */
   art?: string;
+  album?: string;
+  /** Seconds; 0 when the player doesn't say. */
+  length?: number;
+  /** Seconds, when this was reported. */
+  position?: number;
+  canSeek?: boolean;
+  /** 0–1, absent when the player's volume can't be changed. */
+  volume?: number;
+  /** Absent when the player doesn't offer them. */
+  shuffle?: boolean;
+  loop?: 'None' | 'Track' | 'Playlist';
 }
 
 export interface AndroidOverlay {

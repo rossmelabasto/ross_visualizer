@@ -17,6 +17,32 @@ export interface OverlayControls {
   extraRows?: () => HTMLElement[];
 }
 
+/**
+ * Android: how opaque the overlay window is, up to the 80 % that still lets touches through
+ * (options.android.opacity).
+ */
+export function opacityRow(c: Pick<OverlayControls, 't' | 'options' | 'setOptions'>): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'overlay-option';
+  row.dataset.key = 'opacity';
+  const label = document.createElement('span');
+  label.textContent = c.t.overlayOption.opacity;
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = '0.2';
+  input.max = '0.8';
+  input.step = '0.05';
+  const saved = Number(c.options()?.android?.opacity);
+  input.value = String(saved >= 0.2 && saved <= 0.8 ? saved : 0.8);
+  input.setAttribute('aria-label', label.textContent);
+  input.addEventListener('input', () => {
+    const now = c.options() ?? {};
+    c.setOptions({ ...now, android: { ...now.android, opacity: Number(input.value) } });
+  });
+  row.append(label, input);
+  return row;
+}
+
 /** "Off" and every style, the current one marked. */
 export function renderOverlayModes(box: HTMLElement, c: OverlayControls) {
   box.innerHTML = '';

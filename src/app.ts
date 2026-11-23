@@ -37,7 +37,7 @@ import {
   type NowPlaying as SystemTrack,
 } from './desktop/bridge';
 import { OVERLAY_MODES, optionOf, type OverlayOptions } from './overlay/modes';
-import { renderOverlayModes, renderOverlayOptions, type OverlayControls } from './ui/overlayControls';
+import { opacityRow, renderOverlayModes, renderOverlayOptions, type OverlayControls } from './ui/overlayControls';
 import { Stage } from './stage';
 import { formatTime } from './media/clock';
 import { LyricsDriver } from './lyrics/driver';
@@ -526,7 +526,7 @@ export class App {
 
   private updateDock() {
     this.updateDockButtons();
-    $('player-bar').hidden = [...$('player-bar').children].every((b) => (b as HTMLElement).hidden);
+    $('player-bar').hidden = [...document.querySelectorAll<HTMLElement>('.player-buttons > *')].every((b) => b.hidden);
   }
 
   private updateDockButtons() {
@@ -956,7 +956,15 @@ export class App {
 
   private onAndroidState(st: AndroidState) {
     this.androidState = st;
-    if (st.overlay !== this.overlayMode) {
+    // The floating panel may have changed the overlay's settings while the app was away.
+    const options = st.overlayOptions && Object.keys(st.overlayOptions).length ? st.overlayOptions : null;
+    const optionsChanged = !!options && JSON.stringify(options) !== JSON.stringify(this.overlayOptions);
+    if (optionsChanged) {
+      this.overlayOptions = options;
+      safeSet('rv_overlay_options', JSON.stringify(options));
+      this.applyLyricsLook();
+    }
+    if (st.overlay !== this.overlayMode || optionsChanged) {
       this.overlayMode = st.overlay;
       this.renderOverlayModes();
     }
@@ -981,13 +989,15 @@ export class App {
       title: m.title,
       artist: m.artist,
       art: '',
-      album: '',
-      length: 0,
-      position: 0,
-      shuffle: null,
-      loop: null,
-      volume: null,
+      album: m.album ?? '',
+      // A seek bar only where the player takes seeks.
+      length: m.canSeek === false ? 0 : m.length ?? 0,
+      position: m.position ?? 0,
+      shuffle: m.shuffle ?? null,
+      loop: m.loop ?? null,
+      volume: m.volume ?? null,
     };
+    this.lyrics.clock.set(m.position ?? 0, m.length ?? 0, m.status === 'Playing');
     this.updateDock();
     if (m.art !== undefined && m.artKey !== this.artKey) {
       this.artKey = m.artKey;
@@ -1064,7 +1074,13 @@ export class App {
         this.overlayOptions = next;
         setOverlayOptions(next);
       },
-      extraRows: () => (isAndroid && this.overlayMode ? [this.androidOpacityRow()] : []),
+      extraRows: () =>
+        isAndroid && this.overlayMode
+          ? [opacityRow({ t: this.t, options: () => this.overlayOptions, setOptions: (next) => {
+              this.overlayOptions = next;
+              setOverlayOptions(next);
+            } })]
+          : [],
     };
   }
 
@@ -1079,36 +1095,11 @@ export class App {
     renderOverlayOptions($('overlay-options'), this.overlayControls());
   }
 
-  /** Android: how opaque the overlay window is (up to the 80 % that still lets touches through). */
-  private androidOpacityRow() {
-    const row = document.createElement('div');
-    row.className = 'overlay-option';
-    row.dataset.key = 'opacity';
-    const label = document.createElement('span');
-    label.textContent = this.t.overlayOption.opacity;
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = '0.2';
-    input.max = '0.8';
-    input.step = '0.05';
-    const saved = Number(this.overlayOptions?.android?.opacity);
-    input.value = String(saved >= 0.2 && saved <= 0.8 ? saved : 0.8);
-    input.setAttribute('aria-label', label.textContent);
-    input.addEventListener('input', () => {
-      const now = this.overlayOptions ?? {};
-      const next = { ...now, android: { ...now.android, opacity: Number(input.value) } };
-      this.overlayOptions = next;
-      setOverlayOptions(next);
-    });
-    row.append(label, input);
-    return row;
-  }
-
   // ---------------------------------------------------------------- player extras
 
-  /** The system's player (desktop), or a local file playing in the page. */
+  /** The system's player (desktop and Android), or a local file playing in the page. */
   private get playerSource(): 'native' | 'file' | null {
-    if (this.engine.kind === 'native' && !isAndroid && this.player) return 'native';
+    if (this.engine.kind === 'native' && this.player) return 'native';
     if (this.engine.kind === 'media' && this.now && !this.now.track) return 'file';
     return null;
   }

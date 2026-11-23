@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.audiofx.Visualizer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -30,8 +29,17 @@ import org.json.JSONObject
  */
 class NativeBridge(private val activity: MainActivity, private val webView: WebView) {
     private val main = Handler(Looper.getMainLooper())
-    private var visualizer: Visualizer? = null
     private val media = MediaWatcher(activity) { data -> emit("media", data) }
+    private var listening = false
+    private val audio = AudioHub.Listener(
+        isPlaying = { media.isPlaying() },
+        onData = { waveform ->
+            val b64 = Base64.encodeToString(waveform, Base64.NO_WRAP)
+            main.post { webView.evaluateJavascript("window.__rossAudio && window.__rossAudio('$b64')", null) }
+        },
+        // The watchdog brought the audio back: the page restarts its analyser with this format.
+        onReopen = { info -> emit("audio", info) },
+    )
 
     private fun emit(type: String, data: String) {
         main.post {
@@ -47,7 +55,8 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
         .put("media", media.hasAccess())
         .put("overlayAllowed", OverlayService.canDraw(activity))
         .put("overlay", OverlayService.mode ?: JSONObject.NULL)
-        .put("listening", visualizer?.enabled == true)
+        .put("listening", listening && AudioHub.enabled)
+        .put("overlayOptions", JSONObject(OverlayPrefs.options(activity)))
         .put("sdk", Build.VERSION.SDK_INT)
         .toString()
 
@@ -89,40 +98,15 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
 
     @JavascriptInterface
     fun startAudio() {
-        main.post { emit("audio", openVisualizer()) }
-    }
-
-    private fun openVisualizer(): String {
-        if (!hasAudio()) return JSONObject().put("ok", false).put("reason", "permission").toString()
-        visualizer?.let { if (it.enabled) return describe(it) }
-        return try {
-            val v = Visualizer(0)
-            v.enabled = false
-            v.captureSize = Visualizer.getCaptureSizeRange()[1]
-            // Normalized: the scenes react the same at any volume.
-            v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
-            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(vis: Visualizer, waveform: ByteArray, samplingRate: Int) {
-                    val b64 = Base64.encodeToString(waveform, Base64.NO_WRAP)
-                    webView.evaluateJavascript("window.__rossAudio && window.__rossAudio('$b64')", null)
-                }
-
-                override fun onFftDataCapture(vis: Visualizer, fft: ByteArray, samplingRate: Int) {}
-            }, Visualizer.getMaxCaptureRate(), true, false)
-            v.enabled = true
-            visualizer = v
-            describe(v)
-        } catch (e: Exception) {
-            JSONObject().put("ok", false).put("reason", e.message ?: e.javaClass.simpleName).toString()
+        main.post {
+            if (!hasAudio()) {
+                emit("audio", JSONObject().put("ok", false).put("reason", "permission").toString())
+                return@post
+            }
+            listening = true
+            emit("audio", AudioHub.subscribe(audio))
         }
     }
-
-    private fun describe(v: Visualizer) = JSONObject()
-        .put("ok", true)
-        .put("rate", v.samplingRate / 1000)
-        .put("size", v.captureSize)
-        .put("hz", Visualizer.getMaxCaptureRate() / 1000.0)
-        .toString()
 
     @JavascriptInterface
     fun stopAudio() {
@@ -137,6 +121,12 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
     @JavascriptInterface
     fun mediaControl(action: String) {
         main.post { media.control(action) }
+    }
+
+    /** Seek, volume, shuffle or loop on the player that's on (the value as JSON). */
+    @JavascriptInterface
+    fun mediaSet(what: String, value: String) {
+        main.post { media.set(what, value) }
     }
 
     /** "Display over other apps" is only switched on by the user, in the system settings. */
@@ -154,6 +144,7 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
     fun setOverlay(mode: String, options: String) {
         main.post {
             val intent = Intent(activity, OverlayService::class.java)
+            OverlayPrefs.save(activity, mode.ifEmpty { null }, options)
             if (mode.isEmpty()) {
                 activity.stopService(intent)
             } else if (!OverlayService.canDraw(activity)) {
@@ -175,6 +166,7 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
     @JavascriptInterface
     fun setOverlayOptions(options: String) {
         main.post {
+            OverlayPrefs.save(activity, options = options)
             if (OverlayService.mode == null) return@post
             ContextCompat.startForegroundService(
                 activity, Intent(activity, OverlayService::class.java).putExtra(OverlayService.EXTRA_OPTIONS, options),
@@ -203,11 +195,8 @@ class NativeBridge(private val activity: MainActivity, private val webView: WebV
     }
 
     fun release() {
-        visualizer?.let {
-            it.enabled = false
-            it.release()
-        }
-        visualizer = null
+        listening = false
+        AudioHub.unsubscribe(audio)
     }
 
     fun destroy() {

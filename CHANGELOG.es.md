@@ -11,8 +11,14 @@ Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los c
 - **Un overlay de letras** sobre todas tus ventanas: elige el estilo, dónde va, su tamaño, su color y cualquier otro estilo del overlay detrás (Halo, Órbita, Lluvia rOS…).
 - **Letras en negativo:** cada letra toma el color opuesto a lo que tiene detrás, así se leen sobre cualquier cosa, oscura o clara.
 - **El panel del overlay:** `ross-visualizer panel` (o Super+Ctrl+O, o la bandeja) abre una tarjeta flotante solo con los estilos y ajustes del overlay, para cambiarlos sin abrir la app. Se cierra con Escape o con un clic afuera.
+- **El overlay sin abrir la app, en Android:** su notificación tiene *Siguiente estilo*, *Ajustes* (un panel flotante con los estilos y sus opciones, sobre cualquier app) y *Apagar*, y un mosaico de Ajustes rápidos lo prende y lo apaga.
+- **Letras, adelantar, aleatorio, repetir y volumen también en Android**, en los reproductores que los ofrecen (Spotify sí).
 - **Más controles del reproductor:** una barra para adelantar, y aleatorio, repetir y volumen en los reproductores que se los ofrecen a otras apps (los botones solo aparecen cuando funcionan). También funcionan con un archivo local en la versión web.
 
+### Arreglos
+
+- Android: a veces la música dejaba de mover las escenas aunque siguiera sonando, sobre todo con la app y el overlay abiertos a la vez (cada uno le quitaba el audio al otro). Ahora comparten uno, y si Android lo corta vuelve solo en segundos.
+- Las letras podían volver un instante a la línea anterior al cambiar de línea.
 
 ### Novedades
 
