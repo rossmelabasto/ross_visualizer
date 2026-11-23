@@ -15,7 +15,7 @@
 // LRCLIB times lines, not words: where words or letters appear in turn (terminal, kinetic),
 // the line's time is spread over them by their length.
 
-import { oklabToOklch, oklchToLinearRgb, linearRgbToHex, type Vec3 } from '../color/oklab';
+import { gamutMapOklch, linearRgbToHex, linearRgbToOklab, oklabToOklch, oklchToLinearRgb, srgbToLinear, type Vec3 } from '../color/oklab';
 import { BRAND_PALETTE, type Palette } from '../color/palette';
 import { lineAt, type Lyrics } from './lrclib';
 
@@ -255,7 +255,13 @@ export function negativeOf([r, g, b]: [number, number, number]): string {
     const k = l <= 0.2 ? 0 : (l - 0.2) / l;
     inv = inv.map((c) => c * (1 - k));
   }
-  return `#${inv.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`;
+  // Pushed this far, the inverse of a dark, tinted background is nearly white: keep its hue
+  // and give it color, in step with how colorful the background is (none for a grey).
+  const lab = (c: number[]) => linearRgbToOklab(c.map((v) => srgbToLinear(Math.min(255, Math.max(0, v)) / 255)) as Vec3);
+  const bgChroma = oklabToOklch(lab([r, g, b]))[1];
+  const [L, C, h] = oklabToOklch(lab(inv));
+  const chroma = Math.min(0.16, Math.max(C, bgChroma * 3));
+  return linearRgbToHex(oklchToLinearRgb(gamutMapOklch([L, chroma, h])));
 }
 
 const rand = (seed: number) => {

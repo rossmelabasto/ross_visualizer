@@ -133,6 +133,16 @@ class MediaWatcher(private val context: Context, private val onChange: (String) 
         report()
     }
 
+    /**
+     * Report again now, artwork included: for a page that (re)starts listening. The position is
+     * computed afresh; resending an old report would put the lyrics back to where the song was
+     * then.
+     */
+    fun resend() {
+        lastArtKey = null
+        report()
+    }
+
     private fun report() {
         val c = controller
         if (c == null) {

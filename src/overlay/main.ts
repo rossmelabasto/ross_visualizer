@@ -111,6 +111,8 @@ class OverlayApp {
 
   /** In Android's overlay window (OverlayService): the service sends audio, song and style. */
   private startAndroid() {
+    // For tests over the WebView's devtools (window.__overlay), as in the browser preview.
+    (window as unknown as { __overlay: unknown }).__overlay = this;
     this.stage.setCover(null, 3);
     // Android draws this window at most 80 % opaque so touches go through: make up for it.
     this.stage.renderer.canvas.style.filter = 'brightness(1.3) saturate(1.2)';

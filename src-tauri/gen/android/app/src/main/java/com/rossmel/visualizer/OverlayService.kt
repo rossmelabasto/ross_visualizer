@@ -223,12 +223,16 @@ class OverlayService : Service() {
         }
     }
 
-    /** Style, settings, audio format and the current song, sent once the page is ready. */
+    /**
+     * Style, settings, audio format and the current song, sent once the page is ready and on
+     * every change of style or settings. The song is reported afresh (its position computed now):
+     * the last report may be minutes old, and the lyrics would jump back to it.
+     */
     private fun push() {
         if (!ready) return
         emit("overlay", JSONObject().put("mode", mode).put("options", JSONObject(options)).toString())
         if (audio != null) emit("audio", AudioHub.describe())
-        emit("media", lastMedia)
+        media?.resend() ?: emit("media", lastMedia)
     }
 
     /** What overlay.html reaches as window.RossAndroid. */
