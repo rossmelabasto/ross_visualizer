@@ -21,6 +21,14 @@ Everything before 1.0 is an alpha: expect rough edges and tell me about them in 
 - Android: the music stopped moving the visuals now and then while it kept playing, mostly with the app and the overlay open at once (each took the audio from the other). They now share one, and if Android cuts it off it comes back by itself within seconds.
 - Lyrics could flicker back to the previous line for an instant when a line changed.
 
+## 0.2.1
+
+### Changed
+
+- New icon: slanted equalizer bars, easier to recognize at small sizes. Nothing else changes from 0.2.0.
+
+## 0.2.0
+
 ### New
 
 - **Android app (alpha).** The same scenes on your phone, reacting to everything it plays (Spotify, YouTube, any app) and painting with the artwork of the song that's on, with previous, play/pause and next. A tour walks through the two permissions it needs and what each is for.

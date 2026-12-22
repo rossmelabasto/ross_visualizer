@@ -21,6 +21,14 @@ Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los c
 - Android: a veces la música dejaba de mover las escenas aunque siguiera sonando, sobre todo con la app y el overlay abiertos a la vez (cada uno le quitaba el audio al otro). Ahora comparten uno, y si Android lo corta vuelve solo en segundos.
 - Las letras podían volver un instante a la línea anterior al cambiar de línea.
 
+## 0.2.1
+
+### Cambios
+
+- Ícono nuevo: barras de ecualizador en diagonal, más fácil de reconocer en chico. Lo demás es igual a la 0.2.0.
+
+## 0.2.0
+
 ### Novedades
 
 - **App para Android (alfa).** Las mismas escenas en tu celular, reaccionando a todo lo que suena (Spotify, YouTube, cualquier app) y pintando con la portada de la canción, con anterior, play/pausa y siguiente. Un tutorial te guía por los dos permisos que necesita y para qué sirve cada uno.
