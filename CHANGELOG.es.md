@@ -2,6 +2,12 @@
 
 Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los cuentes en los [issues](https://github.com/rossmelabasto/ross_visualizer/issues).
 
+## 0.2.1
+
+### Cambios
+
+- Ícono nuevo: barras de ecualizador en diagonal, más fácil de reconocer en chico. Lo demás es igual a la 0.2.0.
+
 ## 0.2.0
 
 ### Novedades

@@ -92,7 +92,7 @@ class OverlayService : Service() {
             this, 1, Intent(this, OverlayService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("ross_visualizer")
             .setContentText(getString(R.string.overlay_on))
             .setContentIntent(open)

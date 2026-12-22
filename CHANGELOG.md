@@ -2,6 +2,12 @@
 
 Everything before 1.0 is an alpha: expect rough edges and tell me about them in the [issues](https://github.com/rossmelabasto/ross_visualizer/issues).
 
+## 0.2.1
+
+### Changed
+
+- New icon: slanted equalizer bars, easier to recognize at small sizes. Nothing else changes from 0.2.0.
+
 ## 0.2.0
 
 ### New
