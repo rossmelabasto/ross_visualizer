@@ -304,9 +304,11 @@ export class App {
     const usePrimary = oklabToOklch(p.primary)[1] >= oklabToOklch(p.accent)[1];
     const root = document.documentElement.style;
     root.setProperty('--accent', usePrimary ? primary : accent);
-    root.setProperty('--accent-ink', oklabToOklch(usePrimary ? p.primary : p.accent)[0] > 0.6 ? '#0a0c08' : '#f8faf5');
-    root.setProperty('--bg', bg);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+    root.setProperty('--accent-ink', oklabToOklch(usePrimary ? p.primary : p.accent)[0] > 0.6 ? '#0a0a0a' : '#f3f3f3');
+    // Without a song the page keeps the brand's neutral black; the scenes still use the palette's own.
+    const pageBg = p === BRAND_PALETTE ? '#0a0a0a' : bg;
+    root.setProperty('--bg', pageBg);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageBg);
   }
 
   // ---------------------------------------------------------------- sources

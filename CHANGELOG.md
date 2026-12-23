@@ -15,6 +15,10 @@ Everything before 1.0 is an alpha: expect rough edges and tell me about them in 
 - **Lyrics, seek, shuffle, repeat and volume on Android too**, for players that offer them (Spotify does).
 - **More player controls:** a seek bar, and shuffle, repeat and volume for players that offer them to other apps (the buttons only show when they work). They also work on a local file in the web version.
 
+### Changed
+
+- The interface uses the brand's neutral greys and purple. The scenes keep their colors.
+
 ### Fixed
 
 - Lighter on the computer: opening and closing the panel or turning the overlay off and on left a ~100 MB process behind each time (they're now reused), the hidden window and the overlay while off no longer get the audio, and the overlay draws at 30 frames per second by default (about a third less CPU; 60 is a setting).

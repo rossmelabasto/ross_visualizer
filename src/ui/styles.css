@@ -1,12 +1,14 @@
 :root {
   --accent: #afff00;
-  --accent-ink: #0a0c08;
-  --bg: #0a0c08;
-  --glass: rgba(12, 14, 12, 0.55);
-  --glass-strong: rgba(12, 14, 12, 0.78);
+  /* Neutrals and purple from ross_brand (brand.rossmel.com). The scenes have their own palette: src/color/palette.ts */
+  --accent-ink: #0a0a0a;
+  --bg: #0a0a0a;
+  --second: #a685fe;
+  --glass: rgba(10, 10, 10, 0.55);
+  --glass-strong: rgba(10, 10, 10, 0.78);
   --line: rgba(255, 255, 255, 0.1);
-  --text: #f2f5ee;
-  --muted: rgba(242, 245, 238, 0.62);
+  --text: #ebebeb;
+  --muted: rgba(235, 235, 235, 0.62);
   --radius: 18px;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -168,7 +170,7 @@ a {
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  background: conic-gradient(from 0deg, var(--accent), #8b5cf6, var(--accent));
+  background: conic-gradient(from 0deg, var(--accent), var(--second), var(--accent));
   box-shadow: 0 0 14px var(--accent);
 }
 
@@ -864,7 +866,7 @@ kbd {
   padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: #12150f;
+  background: #171717;
   font-size: 12px;
 }
 .tour-code button:hover {

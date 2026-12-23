@@ -15,6 +15,10 @@ Todo lo anterior a la 1.0 es alfa: puede tener detalles, y me sirve que me los c
 - **Letras, adelantar, aleatorio, repetir y volumen también en Android**, en los reproductores que los ofrecen (Spotify sí).
 - **Más controles del reproductor:** una barra para adelantar, y aleatorio, repetir y volumen en los reproductores que se los ofrecen a otras apps (los botones solo aparecen cuando funcionan). También funcionan con un archivo local en la versión web.
 
+### Cambios
+
+- La interfaz usa los grises neutros y el morado de la marca. Las escenas conservan sus colores.
+
 ### Arreglos
 
 - Más liviana en la compu: abrir y cerrar el panel o apagar y prender el overlay dejaba un proceso de ~100 MB cada vez (ahora se reutilizan), la ventana escondida y el overlay apagado ya no reciben el audio, y el overlay se dibuja a 30 cuadros por segundo por defecto (cerca de un tercio menos de CPU; 60 es una opción).
