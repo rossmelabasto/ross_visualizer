@@ -294,3 +294,17 @@ jobs:
           HUB_DEPLOY_KEY: ${{ secrets.HUB_DEPLOY_KEY }}
           ROS_WEB_DEPLOY_KEY: ${{ secrets.ROS_WEB_DEPLOY_KEY }}
         run: bash scripts/release/notify-sites.sh "$VERSION"
+
+  # Tells ross_hooks how the release went. It never fails the workflow.
+  report:
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    needs: [build, arch, repos, install-test, appimage-test, android, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: rossmelabasto/ross_hooks/actions/publish@425df7362f2667c6850f815722d16322b4bf72cf
+        with:
+          api-url: ${{ vars.ROSS_HOOKS_URL }}
+          api-key: ${{ secrets.ROSS_HOOKS_KEY }}
+          type: ${{ contains(needs.*.result, 'failure') && 'release.failed' || 'release.published' }}
